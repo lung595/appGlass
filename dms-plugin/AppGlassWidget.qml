@@ -118,7 +118,7 @@ PluginComponent {
 
     verticalBarPill: Component {
         Column {
-            spacing: 2
+            spacing: Theme.spacingXXS
 
             DIcon {
                 objectName: "pillIcon"

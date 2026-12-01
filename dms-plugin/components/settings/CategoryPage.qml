@@ -53,7 +53,7 @@ Column {
     // is" on the same line (elided; left out on a narrow page)
     Item {
         width: parent.width
-        height: 28
+        height: Theme.iconSize + Theme.spacingXS
 
         DIcon {
             id: titleIcon

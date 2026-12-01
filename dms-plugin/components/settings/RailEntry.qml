@@ -25,7 +25,7 @@ Item {
 
     objectName: "rail-" + entry.modelData.id
     width: parent ? parent.width : 0
-    height: 40
+    height: Theme.iconSize + Theme.spacingL
     activeFocusOnTab: true
 
     Accessible.role: Accessible.PageTab

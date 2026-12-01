@@ -203,7 +203,7 @@ PluginSettings {
                     StyledText {
                         objectName: "headerStatus"
                         anchors.verticalCenter: parent.verticalCenter
-                        width: parent.width - 30
+                        width: parent.width - Theme.iconSize - Theme.spacingS
                         text: root.uninstallState === "interrupted" ? "Uninstall may not have finished" : root.gone ? "Uninstalled: every file restored" : !root.glassOn ? "Glass paused" : (root.status ? "Glass on, " + Logic.glassCount(root.status, true) + " apps on glass" : "Waiting for appglass")
                         color: Theme.surfaceText
                         font.pixelSize: Theme.fontSizeMedium

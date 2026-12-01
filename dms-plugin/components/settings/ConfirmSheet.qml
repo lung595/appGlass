@@ -43,7 +43,7 @@ StyledRect {
                 color: sheet.danger ? Theme.error : Theme.warning
             }
             StyledText {
-                width: parent.width - 28
+                width: parent.width - (Theme.iconSize - Theme.spacingXS) - Theme.spacingS
                 text: sheet.title
                 color: Theme.surfaceText
                 font.pixelSize: Theme.fontSizeMedium
