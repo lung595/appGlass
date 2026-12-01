@@ -18,21 +18,20 @@ $XDG_CACHE_HOME when those are set elsewhere), in ~/.config/systemd/user, and ~/
 which execs the repo's bin/appglass-sync. The path unit fires when the DMS
 window rules (the opacity) or the DMS colours change; the script runs
 ``appglass apply --from-hook --list-changed`` and nudges Herdr and GTK only
-when one of their files changed. appglass-discord.path/.service watch
-~/.config/discord (Discord writes there all the time): the script, with
---discord, exits at once unless the newest Discord host dir lacks Vencord,
-and only then puts it back (while the vencord family is applied) and
-re-applies. Then ``systemctl --user daemon-reload``
+when one of their files changed; first, while the vencord family is
+applied, it puts Vencord back into a Discord host dir an update left without
+it. Then ``systemctl --user daemon-reload``
 and ``enable --now`` appglass-sync.path and the timer (not in a sandbox,
-unless $APPGLASS_SYSTEMCTL names a stand-in). appglass-discord.path runs
-only while the vencord family is applied: follow(), after every run that
-takes the lock, enables or disables it. Hand-made units and script are
+unless $APPGLASS_SYSTEMCTL names a stand-in). Hand-made units and script are
 Conflicts until ``appglass adopt``.
 
-Hooks installed before 0.1.4 also ran appglass-vibrancy.service and
-~/.local/bin/appglass-vibrancy (the Alacritty unfocused fade, now removed):
-install, refresh, follow() and remove stop that daemon once (stop_legacy),
-and a typed command reverts its files like any file the hook no longer plans.
+Older hooks also ran units no longer written (LEGACY_UNITS):
+appglass-vibrancy.service and ~/.local/bin/appglass-vibrancy (the Alacritty
+unfocused fade, before 0.1.4) and appglass-discord.path/.service (a check
+on every write Discord made to ~/.config/discord, before 0.1.5). install,
+refresh, remove and every run that takes the lock stop them once
+(stop_legacy), and a typed command reverts their files like any file the
+hook no longer plans.
 
 The engine (docs/engine.md) adds: PathChanged lines on the application dirs
 (user, system, flatpak exports) and the rpm database, so a new or updated app
@@ -51,8 +50,7 @@ uninstall deleted the repository.
 ``appglass hook remove`` restores the matugen config byte-identical, drops
 the rendered colors.json and the rescue copy, restores (or deletes) the units and the script and
 disables the path units again when they were not
-enabled before install (and enables again one that was, if follow() had
-disabled it).
+enabled before install.
 """
 
 import json
@@ -69,13 +67,11 @@ HOOK_ARGS = "apply --from-hook --quiet"
 _BLOCK = re.compile(r"(?ms)^\n?" + re.escape(BEGIN) + r".*?" + re.escape(END) + r"\n?")
 
 
-UNITS = ("appglass-sync.path", "appglass-sync.service",
-         "appglass-discord.path", "appglass-discord.service", "appglass-sync.timer",
+UNITS = ("appglass-sync.path", "appglass-sync.service", "appglass-sync.timer",
          "appglass-verify.service")
 PATH_UNIT = UNITS[0]
-DISCORD_UNIT = UNITS[2]
-TIMER_UNIT = UNITS[4]
-VERIFY_UNIT = UNITS[5]
+TIMER_UNIT = UNITS[2]
+VERIFY_UNIT = UNITS[3]
 # the Alacritty fade daemon of hooks installed before 0.1.4 (no longer
 # written), and its unit's bytes as 0.1.3 wrote them (adopt --rescue knows it)
 LEGACY_UNIT = "appglass-vibrancy.service"
@@ -94,14 +90,41 @@ RestartSec=3
 [Install]
 WantedBy=graphical-session.target
 """
+# the units of older hooks, by their bytes as the last release that wrote
+# them had them (adopt --rescue knows them); stop_legacy stops those with an
+# [Install] section. appglass-discord.*: before 0.1.5, Discord's every write
+# to ~/.config/discord started a check (the sync runs it now)
+LEGACY_UNITS = {
+    LEGACY_UNIT: LEGACY_UNIT_DATA,
+    "appglass-discord.path": b"""[Unit]
+Description=appGlass: notice a Discord update (a new app-* host dir)
+[Path]
+PathChanged=%h/.config/discord
+Unit=appglass-discord.service
+# each Discord write is one quick check: allow bursts so the unit never
+# hits the default trigger limit and stops watching
+TriggerLimitIntervalSec=2s
+TriggerLimitBurst=2000
+[Install]
+WantedBy=default.target
+""",
+    "appglass-discord.service": b"""[Unit]
+Description=appGlass: put Vencord back into a new Discord host
+# Discord writes ~/.config/discord in bursts at start: a start limit hit
+# here also fails the path unit (unit-start-limit-hit), so no limit
+StartLimitIntervalSec=0
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/appglass-sync --discord
+# Discord writes ~/.config/discord all the time and the check exits at once:
+# keep its start/finish lines out of the journal (the script logs at notice)
+LogLevelMax=notice
+""",
+}
 # (state key, unit, the systemctl calls of install); remove disables a unit
-# that was not enabled before install. The family units have none: follow()
-# runs them only while their family is applied
+# that was not enabled before install
 ENABLED = (("was_enabled", PATH_UNIT, (("enable", "--now"),)),
-           ("discord_was_enabled", DISCORD_UNIT, ()),
            ("timer_was_enabled", TIMER_UNIT, (("enable", "--now"),)))
-# unit -> the family it serves: the Vencord re-inject
-FAMILY_UNITS = ((DISCORD_UNIT, "vencord"),)
 
 
 def repo_root():
@@ -134,20 +157,31 @@ def legacy_paths(env):
 
 
 def stop_legacy(app):
-    """Stop the old fade daemon, once, when the hook recorded its unit (it
-    puts the Alacritty windows back on SIGTERM); its files then go like any
-    file the hook no longer plans (an event run only marks them, so the
-    hook owner keeps legacy_stopped). True when it ran systemctl."""
+    """Stop each old unit with an [Install] section, once, when the hook
+    recorded it (the fade daemon puts the Alacritty windows back on
+    SIGTERM); its files then go like any file the hook no longer plans (an
+    event run only marks them, so the hook owner keeps legacy_stopped, the
+    units stopped). Nothing in a dry run or without systemctl, so a run with
+    nothing to stop starts no systemctl (a hook run stays cacheable,
+    inputs.py). True when it ran systemctl."""
     o = app.state.owners.get("hook")
-    if (not o or o.get("legacy_stopped") or getattr(app, "dry_run", False)
-            or unit_path(app.env, LEGACY_UNIT) not in o.get("files", {})
-            or not systemctl(app.env)):
+    if not o or getattr(app, "dry_run", False) or not systemctl(app.env):
         return False
-    if _ctl(app, "disable", "--now", LEGACY_UNIT) is None:
-        return False    # _ctl warned: the next run tries again
-    o["legacy_stopped"] = True
-    app.state.save()
-    return True
+    done = o.get("legacy_stopped")
+    done = [LEGACY_UNIT] if done is True else list(done or [])   # 0.1.4: a bool
+    ran = False
+    for n, data in LEGACY_UNITS.items():
+        if (n in done or b"[Install]" not in data
+                or unit_path(app.env, n) not in o.get("files", {})):
+            continue
+        if _ctl(app, "disable", "--now", n) is None:
+            break       # _ctl warned: the next run tries again
+        done.append(n)
+        ran = True
+    if ran:
+        o["legacy_stopped"] = done
+        app.state.save()
+    return ran
 
 
 def sync_shim(env):
@@ -253,11 +287,14 @@ def _unit_dir(path):
 
 
 def unit_render(env, name):
-    """The repo's bytes of a sync unit, the DMS paths moved to
-    $XDG_CONFIG_HOME, $XDG_CACHE_HOME and $XDG_DATA_HOME when those are not the defaults
-    (core reads the DMS files there)."""
-    with open(os.path.join(repo_root(), "shims", "sync", name), "rb") as f:
-        data = f.read()
+    """The repo's bytes of a sync unit (an old unit's, LEGACY_UNITS), the DMS
+    paths moved to $XDG_CONFIG_HOME, $XDG_CACHE_HOME and $XDG_DATA_HOME when
+    those are not the defaults (core reads the DMS files there)."""
+    if name in LEGACY_UNITS:
+        data = LEGACY_UNITS[name]
+    else:
+        with open(os.path.join(repo_root(), "shims", "sync", name), "rb") as f:
+            data = f.read()
     if env.config_home != env.home_path(".config"):
         data = data.replace(b"=%h/.config/", b"=" + _unit_dir(env.config_home) + b"/")
     if env.cache_home != env.home_path(".cache"):
@@ -318,8 +355,6 @@ def install(app, dry_run=False, keep_optout=False):
             app.info("hook: already installed in %s" % config_path(env))
         app.info("hook: would run systemctl --user daemon-reload, %s"
                  % ", ".join(" ".join(c + (u,)) for _, u, calls in ENABLED for c in calls)
-                 + " (%s while their family is applied)"
-                 % ", ".join(u for u, _ in FAMILY_UNITS)
                  if tool else "hook: systemctl skipped (sandbox)")
         return changed
     sd = record_enabled(app, dict((app.state.owners.get("hook") or {}).get("systemd") or {}))
@@ -333,8 +368,6 @@ def install(app, dry_run=False, keep_optout=False):
         _ctl(app, "daemon-reload")
         ok, failed = [], []
         for _, unit, calls in ENABLED:
-            if not calls:
-                continue
             good = True
             for c in calls:
                 args = c + (unit,)
@@ -354,7 +387,6 @@ def install(app, dry_run=False, keep_optout=False):
     else:
         app.info("hook: systemctl skipped (sandbox): %s not enabled"
                  % ", ".join(u for _, u, _ in ENABLED))
-    follow(app)
     if changed:
         app.info("hook: %s in %s" % ("updated" if had else "installed", config_path(env)))
     else:
@@ -364,36 +396,6 @@ def install(app, dry_run=False, keep_optout=False):
     from . import rescue
     rescue.refresh(app)
     return changed
-
-
-def follow(app):
-    """Run appglass-discord.path only while the vencord family is applied:
-    enable --now when it is, disable --now when it is not (removed, switched
-    off, glass off). What was last set is kept in the hook owner (follow), so
-    a run with nothing to change starts no systemctl (a hook run stays
-    cacheable, inputs.py). Nothing before hook install, in a dry run or
-    without systemctl."""
-    o = app.state.owners.get("hook")
-    if getattr(app, "dry_run", False) or not installed(app) or not systemctl(app.env):
-        return
-    stop_legacy(app)    # a hook run too: the old unit would restart every 3 s
-    done = dict(o.get("follow") or {})
-    for unit, family in FAMILY_UNITS:
-        want = family in app.state.owners
-        if done.get(unit) == want:
-            continue
-        args = ("enable" if want else "disable", "--now", unit)
-        r = _ctl(app, *args)
-        if r is None:
-            continue
-        if r.returncode != 0:
-            app.warn("hook: systemctl %s failed: %s"
-                     % (" ".join(args), (r.stderr or r.stdout).strip()))
-            continue
-        done[unit] = want
-    if done != o.get("follow"):
-        o["follow"] = done
-        app.state.save()
 
 
 def refresh(app):
@@ -442,12 +444,6 @@ def remove(app):
     removed = app.remove_owner("hook")
     if removed and any(recs.values()):
         _ctl(app, "daemon-reload")      # unit files deleted or restored
-    for key, unit, _ in ENABLED:
-        # enabled before install, disabled by follow(): enabled again
-        rec = recs[unit]
-        if (sd.get(key) is True and (o.get("follow") or {}).get(unit) is False
-                and not (rec is not None and rec.get("kind") == "created")):
-            _ctl(app, "enable", "--now", unit)
     if os.path.exists(out):
         env.guard(out)
         os.remove(out)

@@ -177,8 +177,10 @@ HAND_FILES = (
     (".config/systemd/user/appglass-sync.service", "hook", "runs appglass-sync"),
     (".config/systemd/user/appglass-vibrancy.service", "hook",
      "the Alacritty unfocused fade daemon (retired: the fade is gone)"),
-    (".config/systemd/user/appglass-discord.path", "hook", "watches ~/.config/discord"),
-    (".config/systemd/user/appglass-discord.service", "hook", "runs appglass-sync --discord"),
+    (".config/systemd/user/appglass-discord.path", "hook",
+     "watched ~/.config/discord (retired: the sync puts Vencord back)"),
+    (".config/systemd/user/appglass-discord.service", "hook",
+     "ran appglass-sync --discord (retired: the sync puts Vencord back)"),
     (".local/bin/appglass-vibrancy", "hook", "the fade daemon wrapper (retired: the fade is gone)"),
 )
 

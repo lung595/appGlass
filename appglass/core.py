@@ -3448,11 +3448,10 @@ def _engine_ops(app):
     paths[cfg] = ("niri", "edit", niri.strip_include, niri.add_include, b"", None)
     paths[os.path.join(os.path.dirname(cfg), niri.FILE)] = ("niri", "owned", None, None,
                                                             b"", None)
-    for n in hook.UNITS:
+    for n in hook.UNITS + tuple(hook.LEGACY_UNITS):
         paths[hook.unit_path(env, n)] = ("hook", "owned", None, None,
                                          hook.unit_render(env, n), None)
-    legacy_unit, legacy_bin = hook.legacy_paths(env)
-    paths[legacy_unit] = ("hook", "owned", None, None, hook.LEGACY_UNIT_DATA, None)
+    legacy_bin = hook.legacy_paths(env)[1]
     for p in (hook.sync_path(env), legacy_bin):
         paths[p] = ("hook", "owned", None, None, b"", None)
     block = hook.section(env)
@@ -3857,7 +3856,7 @@ def _rescue_claims(app, backups=()):
     hook_on = (os.path.isfile(cfg) and hook.BEGIN.encode() in (_read(cfg) or b"")) or any(
         os.path.isfile(p) and HOOK_MARK in (_read(p) or b"")
         for p in (hook.sync_path(env), hook.legacy_paths(env)[1]))
-    units = {hook.unit_path(env, n) for n in hook.UNITS + (hook.LEGACY_UNIT,)}
+    units = {hook.unit_path(env, n) for n in hook.UNITS + tuple(hook.LEGACY_UNITS)}
     # one inode at two paths appglass writes, or at a path it writes and a
     # file it reads: neither path tells whose file it is
     inodes = {}
@@ -5117,9 +5116,9 @@ def main(argv=None, environ=None, out=None, err=None):
             for p in app.changed:
                 print(p, file=app.out)
         if lockf is not None:
-            # the family units follow what is applied now
+            # an old unit stops (the fade daemon would restart every 3 s)
             from . import hook
-            hook.follow(app)
+            hook.stop_legacy(app)
             _unlock(env, lockf, created, app)
             lockf = None
         if hookrun:

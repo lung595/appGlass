@@ -118,7 +118,7 @@ Native routes through each app's own config files, for the native and the flatpa
 A Mod route: client mods are against Discord's terms. appglass never installs Vencord and never owns it; you install it with the official installer.
 
 - **Writes:** `~/.config/Vencord/themes/appglass-discord.css` (rendered from the DMS colours and levels), and merges `transparent` and the enabled themes into Vencord's `settings.json`.
-- **After a Discord update:** the `appglass-discord.path` unit re-runs the Vencord installer CLI, so the glass comes back. It runs it only from `~/.local/share/appglass/VencordInstallerCli-linux`, and only when that file is executable; nothing else is looked for. The one-line install command from vencord.dev does not keep the installer, so put it there yourself:
+- **After a Discord update:** the next sync run (a DMS colour or opacity change, an app install, or the daily timer) re-runs the Vencord installer CLI, so the glass comes back. It runs it only from `~/.local/share/appglass/VencordInstallerCli-linux`, and only when that file is executable; nothing else is looked for. The one-line install command from vencord.dev does not keep the installer, so put it there yourself:
 
   ```sh
   curl -fL -o ~/.local/share/appglass/VencordInstallerCli-linux \

@@ -11,17 +11,12 @@ import unittest
 from fixtures.sandbox import REPO
 from fixtures.shimworld import ShimWorld
 
-UNITS = ("appglass-sync.path", "appglass-sync.service",
-         "appglass-discord.path", "appglass-discord.service", "appglass-sync.timer",
+UNITS = ("appglass-sync.path", "appglass-sync.service", "appglass-sync.timer",
          "appglass-verify.service")
 HAND_UNITS = UNITS[:2]
 ENABLE = ["--user daemon-reload", "--user enable --now appglass-sync.path",
           "--user enable --now appglass-sync.timer"]
-# the first follow with no family applied: the family units off (an older
-# install had them on)
-FOLLOW_OFF = ["--user disable --now appglass-discord.path"]
 DISABLE = ["--user disable --now appglass-sync.path",
-           "--user disable --now appglass-discord.path",
            "--user disable --now appglass-sync.timer"]
 CTL = """#!/bin/sh
 echo "$*" >> "%(log)s"
@@ -89,11 +84,10 @@ class SyncUnits(unittest.TestCase):
         self.ctl(enabled=1)
         self.run_ok("hook", "install")
         self.assertEqual(self.calls(), ["--user is-enabled --quiet appglass-sync.path",
-                                        "--user is-enabled --quiet appglass-discord.path",
                                         "--user is-enabled --quiet appglass-sync.timer"]
-                         + ENABLE + FOLLOW_OFF)
-        self.run_ok("hook", "install")           # again: no new is-enabled, no follow call
-        self.assertEqual(self.calls()[7:], ENABLE)
+                         + ENABLE)
+        self.run_ok("hook", "install")           # again: no new is-enabled
+        self.assertEqual(self.calls()[5:], ENABLE)
         open(self.log, "w").close()
         self.run_ok("remove")
         self.assertEqual(self.calls(), DISABLE + ["--user daemon-reload"])
@@ -115,8 +109,7 @@ class SyncUnits(unittest.TestCase):
         open(self.log, "w").close()
         self.run_ok("hook", "remove")
         # the hand path unit was enabled: kept; the units appglass created go
-        self.assertEqual(self.calls(), ["--user disable --now appglass-discord.path",
-                                        "--user disable --now appglass-sync.timer",
+        self.assertEqual(self.calls(), ["--user disable --now appglass-sync.timer",
                                         "--user daemon-reload"])
         self.assertEqual(self.w.sb.read(script), "#!/usr/bin/sh\nhand\n")
         self.assertEqual(self.w.mode(script), 0o755)
@@ -125,22 +118,21 @@ class SyncUnits(unittest.TestCase):
                 self.assertEqual(f.read(), repo_unit(n))
 
 
-    def test_family_units_follow_the_family(self):
-        """appglass-discord.path runs only while the vencord family is
-        applied; Alacritty has no unit (the fade daemon is gone, 0.1.4)."""
+    def test_a_family_starts_no_unit(self):
+        """No unit follows a family: the Alacritty fade daemon is gone
+        (0.1.4), the Discord watch too (0.1.5: the sync puts Vencord back)."""
         self.w.sb.seed("alacritty/alacritty.toml", "alacritty/alacritty.toml")
         self.w.sb.seed("alacritty/dank-theme.toml", "alacritty/dank-theme.toml")
         self.before = self.w.sb.tree_hash()
         self.ctl(enabled=1)
         self.run_ok("hook", "install")
-        self.assertEqual(self.calls()[-1:], FOLLOW_OFF)
+        self.assertEqual(self.calls()[-2:], ENABLE[1:])
         for argv in (("apply", "--only", "alacritty"), ("apply", "--from-hook"),
                      ("remove", "--only", "alacritty")):
             open(self.log, "w").close()
             self.run_ok(*argv, assume="alacritty")
             self.assertEqual(self.calls(), [], argv)
-        self.assertEqual(self.w.state()["owners"]["hook"]["follow"],
-                         {"appglass-discord.path": False})
+        self.assertNotIn("follow", self.w.state()["owners"]["hook"])
         open(self.log, "w").close()
         self.run_ok("hook", "remove")
         self.assertEqual(self.calls(), DISABLE + ["--user daemon-reload"])
@@ -229,20 +221,44 @@ class SyncUnits(unittest.TestCase):
         self.run_ok("apply", "--from-hook", "--quiet")
         self.assertEqual(self.calls(), [])
 
-    def test_a_unit_enabled_before_install_is_enabled_again(self):
-        """A hand-made discord path unit, enabled, adopted: follow turns it
-        off (no Vencord glass), hook remove turns it back on."""
-        self.w.hand(".config/systemd/user/appglass-discord.path",
-                    repo_unit("appglass-discord.path"))
-        self.ctl_units(["appglass-discord.path"])
-        self.run_ok("adopt")
-        self.assertIn("--user disable --now appglass-discord.path", self.calls())
+    def old_discord_install(self):
+        """A hook installed by 0.1.4: the Discord watch units on disk and in
+        the hook's record, the fade daemon stopped (0.1.4 kept a bool)."""
+        import hashlib
+        from appglass import hook
+        self.run_ok("hook", "install")
+        st = self.w.state()
+        o = st["owners"]["hook"]
+        paths = []
+        for n in ("appglass-discord.path", "appglass-discord.service"):
+            p, data = unit(self.w, n), hook.LEGACY_UNITS[n]
+            with open(p, "wb") as f:
+                f.write(data)
+            o["files"][p] = {"how": "owned", "kind": "created",
+                             "sha256": hashlib.sha256(data).hexdigest()}
+            paths.append(p)
+        o["legacy_stopped"] = True
+        o["follow"] = {"appglass-discord.path": True}
+        with open(os.path.join(self.w.sb.state, "appglass", "state.json"), "w") as f:
+            json.dump(st, f)
+        return paths
+
+    def test_the_old_discord_watch_is_stopped_once_then_taken_out(self):
+        legacy = self.old_discord_install()
+        self.ctl(enabled=1)
+        self.run_ok("apply", "--from-hook", "--quiet")
+        self.assertEqual(self.calls(), ["--user disable --now appglass-discord.path"])
         open(self.log, "w").close()
-        self.run_ok("hook", "remove")
-        calls = self.calls()
-        self.assertNotIn("--user disable --now appglass-discord.path", calls)
-        self.assertEqual(calls[-2:], ["--user daemon-reload",
-                                      "--user enable --now appglass-discord.path"])
+        self.run_ok("apply", "--from-hook", "--quiet")
+        self.assertEqual(self.calls(), [])
+        for p in legacy:
+            self.assertTrue(os.path.exists(p), p)     # an event only marks them
+        self.run_ok("apply")
+        for p in legacy:
+            self.assertFalse(os.path.exists(p), p)
+            self.assertNotIn(p, self.w.state()["owners"]["hook"]["files"])
+        self.run_ok("remove")
+        self.assertEqual(self.w.sb.tree_hash(), self.before)
 
     def ctl_units(self, enabled):
         """A systemctl whose is-enabled says yes for the units in enabled."""
@@ -279,8 +295,7 @@ class SyncUnits(unittest.TestCase):
         self.ctl_units(["appglass-sync.path"])
         self.run_ok("adopt")
         self.assertEqual(self.w.state()["owners"]["hook"]["systemd"], {
-            "was_enabled": True, "discord_was_enabled": False,
-            "timer_was_enabled": False})
+            "was_enabled": True, "timer_was_enabled": False})
         self.run_ok("hook", "install")
         open(self.log, "w").close()
         self.run_ok("hook", "remove")
@@ -383,23 +398,16 @@ class SyncScript(unittest.TestCase):
         self.assertEqual(os.listdir(self.run_dir), [])
         self.assertTrue(os.path.isfile(os.path.join(self.w.sb.root, "appglass-sync.lock")))
 
-    def test_discord_writes_exit_at_once(self):
-        """--discord (appglass-discord.service, ~/.config/discord changed): no
-        lock, no apply, no output unless the newest host dir lacks Vencord."""
-        state = os.path.join(self.w.sb.state, "appglass", "state.json")
-        self.assertEqual(self.sync("--discord"), "")          # vencord not applied
-        self.assertFalse(os.path.exists(state))
-        self.assertEqual(os.listdir(self.run_dir), [])        # not even the lock
+    def test_the_old_discord_unit_does_nothing(self):
+        """--discord (the Discord watch of hooks before 0.1.5, until the next
+        run disables it): no lock, no apply, no inject, no output."""
         self.w.run("set", "apps.vencord.enabled", "true")
         self.assertEqual(self.w.run("apply", "--only", "vencord")[0], 0)
-        out = self.sync("--discord")                          # a new host: inject
-        self.assertIn("Vencord injected", out)
-        self.assertIn("discord", self.niri())
         before = self.w.sb.tree_hash()
-        for _ in range(3):                                    # Discord's own writes
-            self.assertEqual(self.sync("--discord"), "")
+        self.assertEqual(self.sync("--discord"), "")
         self.assertEqual(self.w.sb.tree_hash(), before)
-        self.assertEqual(len(self.installs()), 1)
+        self.assertEqual(os.listdir(self.run_dir), [])        # not even the lock
+        self.assertEqual(self.installs(), [])
 
     def test_gtk_nudged_only_when_its_css_changed(self):
         env = {"APPGLASS_ASSUME_INSTALLED": "gtk3"}

@@ -508,14 +508,14 @@ class Doctor(Base):
 
     def test_missing_unit_is_drift(self):
         self.assertEqual(self.sb.run("hook", "install")[0], 0)
-        os.remove(self.unit(hook.DISCORD_UNIT))
+        os.remove(self.unit(hook.TIMER_UNIT))
         code, out, err = self.doctor()
         self.assertEqual(code, 1)
-        self.assertIn(hook.DISCORD_UNIT, out)
+        self.assertIn(hook.TIMER_UNIT, out)
         code, out, err = self.doctor("--fix")
         self.assertEqual(code, 0, out + err)
-        self.assertEqual(sha_file(self.unit(hook.DISCORD_UNIT)),
-                         sha_file(self.repo_unit(hook.DISCORD_UNIT)))
+        self.assertEqual(sha_file(self.unit(hook.TIMER_UNIT)),
+                         sha_file(self.repo_unit(hook.TIMER_UNIT)))
 
     def test_niri_fragment_drift(self):
         self.apply()
@@ -1097,10 +1097,10 @@ class DoctorRound2(Base):
 
 
 class HandHookFiles(Base):
-    """The hook's files made by hand before appglass (the discord units)
-    are hand files, not appglass files whose record is gone."""
+    """The hook's files made by hand before appglass (the sync units) are
+    hand files, not appglass files whose record is gone."""
 
-    UNITS = ("appglass-discord.path", "appglass-discord.service")
+    UNITS = ("appglass-sync.path", "appglass-sync.service")
 
     def hand(self):
         paths = []
@@ -1124,10 +1124,10 @@ class HandHookFiles(Base):
             self.assertEqual(self.sb.readb(p), data[p])
 
     def test_doctor_names_an_adopt_that_runs(self):
-        p = self.sb.cfg("systemd", "user", hook.DISCORD_UNIT)
+        p = self.sb.cfg("systemd", "user", hook.PATH_UNIT)
         os.makedirs(os.path.dirname(p))
         with open(p, "w") as f:
-            f.write("[Path]\nPathChanged=%h/.config/Vencord\n")
+            f.write("[Path]\nPathChanged=%h/.config/DankMaterialShell\n")
         code, out, err = self.sb.run("doctor")
         self.assertEqual(code, 1, out + err)
         cmd = "appglass adopt %s" % self.env.tilde(p)
@@ -1142,11 +1142,11 @@ class HandHookFiles(Base):
     def test_the_named_adopt_runs_with_other_hand_units(self):
         # one hand unit adopted by path, a sibling hand unit there too: the
         # hook install that follows must not stop at the sibling
-        p = self.sb.cfg("systemd", "user", hook.DISCORD_UNIT)
+        p = self.sb.cfg("systemd", "user", hook.PATH_UNIT)
         os.makedirs(os.path.dirname(p))
         with open(p, "w") as f:
-            f.write("[Path]\nPathChanged=%h/.config/Vencord\n")
-        q = self.sb.cfg("systemd", "user", "appglass-discord.service")
+            f.write("[Path]\nPathChanged=%h/.config/DankMaterialShell\n")
+        q = self.sb.cfg("systemd", "user", "appglass-sync.service")
         with open(q, "w") as f:
             f.write("[Service]\nExecStart=/usr/bin/true\n")
         code, out, err = self.sb.run("doctor")

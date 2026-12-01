@@ -8,13 +8,10 @@
 #    (rpmdb, /usr/share/applications, flatpak .changed, user launchers);
 #  - appglass-verify.service runs it with --verify: the queued headless checks
 #    (appglass verify --queue), idle, never while a game runs;
-#  - appglass-discord.service (appglass-discord.path: something changed in
-#    ~/.config/discord, which Discord writes all the time) runs it with
-#    --discord: it exits at once unless the newest Discord host dir (app-x.y.z,
-#    after an update) has no Vencord.
-#  1. Discord: put Vencord back in the newest host dir with
-#     ~/.local/share/appglass/VencordInstallerCli-linux, only while the vencord
-#     family is applied (state.json)
+#  1. Discord: put Vencord back in the newest host dir (app-x.y.z, after an
+#     update) with ~/.local/share/appglass/VencordInstallerCli-linux, only
+#     while the vencord family is applied (state.json): on the next run after
+#     a Discord update (the daily timer at the latest)
 #  2. appglass apply --from-hook: re-render every applied family with the new
 #     level and colours (launchers, CSS, the Discord theme, the niri rules)
 #  3. only when one of their files changed: reload Herdr's theme, nudge the
@@ -31,14 +28,15 @@ case "${HERDR_APP_HOME:-}" in
     /*) HERDR="${HERDR_APP_HOME%/}" ;;
     *) HERDR="${XDG_CONFIG_HOME:-$HOME/.config}/herdr-app" ;;
 esac
-MODE=all
-[ "${1:-}" = "--discord" ] && MODE=discord
+# the appglass-discord.service of hooks before 0.1.5, until the next run
+# disables its path unit: nothing to do
+[ "${1:-}" = "--discord" ] && exit 0
 if [ "${1:-}" = "--verify" ]; then
     exec "$AG" verify --queue
 fi
 RPMDB="${APPGLASS_RPMDB:-/usr/lib/sysimage/rpm/rpmdb.sqlite}"
 
-# journald reads a <5> prefix as notice (the Discord unit keeps info out)
+# journald reads a <5> prefix as notice
 log() { if [ -n "${INVOCATION_ID:-}" ]; then echo "<5>appglass-sync: $*"; else echo "appglass-sync: $*"; fi; }
 real() { [ -z "${APPGLASS_SANDBOX:-}" ]; }   # desktop side effects: never in a sandbox
 
@@ -49,11 +47,6 @@ needs_vencord() {
     app=$(ls -d "$DISCORD"/app-* 2>/dev/null | sort -V | tail -n 1)
     [ -n "$app" ] && [ -f "$app/resources/app.asar" ] && [ ! -f "$app/resources/_app.asar" ]
 }
-
-# --discord: Discord's own writes end here, before any lock, sleep or apply
-if [ "$MODE" = discord ] && ! needs_vencord; then
-    exit 0
-fi
 
 # the lock in a runtime dir only we can write to; no /tmp fallback. A
 # sandboxed run locks inside its sandbox: it never waits on (or holds up)
@@ -72,10 +65,10 @@ START="$RT/appglass-sync.start.$$"
 trap 'rm -f "$START"' EXIT
 touch "$START"
 flock -w 60 8 || exit 0
-[ "$MODE" = discord ] || sleep "${APPGLASS_SYNC_SETTLE:-1}"   # let DMS finish writing
+sleep "${APPGLASS_SYNC_SETTLE:-1}"   # let DMS finish writing
 # a dnf transaction: wait until the rpm db had no change for 5 s (at most 60 s);
 # sqlite writes the -wal and -shm files first, the db itself only at a checkpoint
-if [ "$MODE" = all ] && [ -e "$RPMDB" ]; then
+if [ -e "$RPMDB" ]; then
     quiet="${APPGLASS_RPMDB_QUIET:-5}"
     for _ in $(seq 1 60); do
         last=$(stat -c %Y "$RPMDB" "$RPMDB-wal" "$RPMDB-shm" 2>/dev/null | sort -n | tail -n 1)
@@ -96,10 +89,7 @@ if needs_vencord; then
     else
         log "Vencord install failed for $app"
         real && dms notify -u critical -a appGlass "appGlass" "Could not put Vencord back into $app" 2>/dev/null
-        [ "$MODE" = discord ] && exit 0
     fi
-elif [ "$MODE" = discord ]; then
-    exit 0      # injected meanwhile (another run)
 fi
 
 # 2. every applied family; the files it wrote, deleted or restored

@@ -1100,7 +1100,7 @@
       "owner": null,
       "path": "~/.config/systemd/user/appglass-discord.path",
       "status": "absent",
-      "what": "watches ~/.config/discord"
+      "what": "watched ~/.config/discord (retired: the sync puts Vencord back)"
     },
     {
       "adapter": "hook",
@@ -1108,7 +1108,7 @@
       "owner": null,
       "path": "~/.config/systemd/user/appglass-discord.service",
       "status": "absent",
-      "what": "runs appglass-sync --discord"
+      "what": "ran appglass-sync --discord (retired: the sync puts Vencord back)"
     },
     {
       "adapter": "hook",
