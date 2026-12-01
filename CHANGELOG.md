@@ -4,6 +4,20 @@ All notable changes to appGlass are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 The project uses [Semantic Versioning](https://semver.org/).
 
+## [0.1.5] - 2026-12-01
+
+### Fixed
+
+- A hidden check no longer runs during a package transaction (dnf, PackageKit, a software center update). An app checked while its libraries were being replaced could fail and stay plain (Kiri during a WebKitGTK update). The check now waits up to 10 minutes for the transaction to end, else it stays queued for the next run.
+
+### Removed
+
+- **The Discord watch is gone.** `appglass-discord.path` started a check on every write Discord made to `~/.config/discord`. The sync now puts Vencord back after a Discord update: at the next DMS colour or opacity change, app install, or the daily timer. The next `appglass hook install`, plugin sync or appglass run stops and disables the old unit. A typed command also takes its unit files out.
+
+### Changed
+
+- The bar pill, the settings rail, the page titles and the confirm sheet take their last fixed sizes from the DMS theme.
+
 ## [0.1.4] - 2026-11-28
 
 ### Removed
@@ -192,6 +206,7 @@ The first release.
 - **The hidden check leaves no private dir behind** when the app left read-only dirs in it
   (Dux unpacks its QML read-only into the runtime dir).
 
+[0.1.5]: https://github.com/lung595/appGlass/releases/tag/v0.1.5
 [0.1.4]: https://github.com/lung595/appGlass/releases/tag/v0.1.4
 [0.1.3]: https://github.com/lung595/appGlass/releases/tag/v0.1.3
 [0.1.2]: https://github.com/lung595/appGlass/releases/tag/v0.1.2
