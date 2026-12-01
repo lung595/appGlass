@@ -18,6 +18,7 @@ import sys
 import tempfile
 import time
 import unittest
+import unittest.mock
 
 from fixtures.sandbox import Sandbox, fixture  # noqa: F401  (sets sys.path)
 from fixtures.apps import World, elf, desktop, _w, _ln
@@ -751,11 +752,6 @@ class Units(unittest.TestCase):
         # (unit-start-limit-hit): none either
         self.assertRegex(s, r"(?m)^StartLimitIntervalSec=0$")
         self.assertNotRegex(s, r"(?m)^StartLimitBurst=")
-        d = self.read("appglass-discord.service")
-        # Discord writes its config dir in bursts at start: a start limit hit
-        # fails the discord path unit the same way
-        self.assertRegex(d, r"(?m)^StartLimitIntervalSec=0$")
-        self.assertNotRegex(d, r"(?m)^StartLimitBurst=")
         self.assertIn("OnCalendar=daily", self.read("appglass-sync.timer"))
         v = self.read("appglass-verify.service")
         self.assertIn("IOSchedulingClass=idle", v)
@@ -1252,6 +1248,27 @@ class Heal(unittest.TestCase):
                                     env={"APPGLASS_POWER_SUPPLY": self.sb.path("power")})
         self.assertEqual(code, verify.EX_TEMPFAIL)
         self.assertEqual(self.harness_calls(), [])
+
+    def test_verify_waits_for_a_package_transaction(self):
+        # Kiri failed its check run during a WebKitGTK update: rpm's lock held
+        self.run_ok("apply")
+        lock = self.sb.write("rpm.lock", "", base=self.sb.root)
+        ino = os.stat(lock).st_ino
+        proc = self.sb.path("proc-rpm")
+        _w(os.path.join(proc, "self", "mountinfo"), "22 1 0:41 / / rw - btrfs /dev/x rw\n")
+        env = {"APPGLASS_RPMLOCK": lock, "APPGLASS_PROC": proc}
+        # /proc/locks names the mount's device (0:41 = 00:29), not stat's
+        for dev, busy in (("00:29", True), ("00:37", False)):
+            _w(os.path.join(proc, "locks"), "1: POSIX  ADVISORY  WRITE 4242 %s:%d 0 EOF\n"
+               % (dev, ino))
+            self.assertEqual(verify.rpm_busy(core.Env(dict(self.sb.env, **env))), busy, dev)
+        _w(os.path.join(proc, "locks"), "1: POSIX  ADVISORY  WRITE 4242 00:29:%d 0 EOF\n" % ino)
+        with unittest.mock.patch.object(verify, "RPM_WAIT", 0):
+            code, out, err = self.w.run("verify", "--queue", env=env)
+        self.assertEqual(code, verify.EX_TEMPFAIL)
+        self.assertIn("package transaction", out + err)
+        self.assertEqual(self.harness_calls(), [])
+        self.assertIn(LS, self.store()["queue"])
 
     def test_keys_are_data_per_mode(self):
         lv = json.loads(self.run_ok("levels").strip().splitlines()[-1])

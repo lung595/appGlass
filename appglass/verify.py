@@ -20,7 +20,9 @@ verify <key> | --queue
     show within 10 s is "unverifiable": an injected route stays off, a
     theme route stays on.
     Not run while a game window is open (exit 75: try later), nor on a
-    battery under 20 %. In a sandbox only the stand-in named by
+    battery under 20 %. An app is not checked during a package transaction
+    (rpm's lock held): it waits up to RPM_WAIT for its end, else exit 75
+    with the rest queued. In a sandbox only the stand-in named by
     $APPGLASS_VERIFY_HARNESS runs (it prints the result as JSON).
     A run checks what fits BUDGET seconds ($APPGLASS_VERIFY_BUDGET), runs
     the hook apply after each result and leaves the rest queued for the next
@@ -60,6 +62,8 @@ from . import engine
 
 EX_TEMPFAIL = 75
 BUDGET = 25 * 60       # seconds of checks per run, the rest stays queued
+RPM_LOCK = "/usr/lib/sysimage/rpm/.rpm.lock"
+RPM_WAIT = 10 * 60     # a package transaction: how long a check waits for its end
 APP_MAX = 90           # one app at most: staging, the 50 s session, the apply
 STALE_RUN = 15 * 60    # an agv.* dir older than this is a killed run's
 WINDOW_WAIT = 10
@@ -160,6 +164,45 @@ def on_low_battery(env):
         if status == "Discharging" and cap < 20:
             return True
     return False
+
+
+def rpm_busy(env):
+    """True while rpm's transaction lock is held (dnf, PackageKit, rpm -U):
+    an app checked then loads half-replaced libraries and can fail (Kiri,
+    during a WebKitGTK update). /proc/locks names the file by inode and by
+    its superblock's device, which mountinfo gives (stat's differs on a
+    btrfs subvolume). Sandboxed: only $APPGLASS_RPMLOCK is looked at."""
+    from . import learn
+    p = env.environ.get("APPGLASS_RPMLOCK") or (None if env.sandbox else RPM_LOCK)
+    if not p:
+        return False
+    proc = learn.proc_root(env)
+    try:
+        p = os.path.realpath(p)
+        ino = os.stat(p).st_ino
+        dev, best = None, ""
+        with open(os.path.join(proc, "self", "mountinfo")) as f:
+            for line in f:
+                x = line.split()
+                mp = x[4].replace("\\040", " ")
+                if (p == mp or p.startswith(mp.rstrip("/") + "/")) and len(mp) >= len(best):
+                    dev, best = x[2], mp
+        with open(os.path.join(proc, "locks")) as f:
+            locks = f.read()
+        ma, mi = (int(n) for n in dev.split(":"))
+    except (OSError, IndexError, ValueError, AttributeError):
+        return False
+    return (" %02x:%02x:%d " % (ma, mi, ino)) in locks
+
+
+def wait_rpm(env):
+    """Wait for a package transaction to end; False if it still runs after RPM_WAIT."""
+    t0 = time.monotonic()
+    while rpm_busy(env):
+        if time.monotonic() - t0 >= RPM_WAIT:
+            return False
+        time.sleep(2)
+    return True
 
 
 # ---------------------------------------------------------------- the check
@@ -1174,6 +1217,10 @@ def _verify_keys(app, key, queue):
             app.info("verify: time budget used: %d left queued for the next run"
                      % (len(keys) - i))
             break
+        if not wait_rpm(app.env):
+            app.info("verify: a package transaction still runs: %d left queued for the next run"
+                     % (len(keys) - i))
+            return EX_TEMPFAIL
         res = verify_one(app, k)
         kept = "; the %s stored for this version is kept" % res["kept"] if res.get("kept") else ""
         app.info("verify: %s: %s (%s)%s" % (k, res.get("result"), res.get("reason", ""), kept))
