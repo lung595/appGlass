@@ -10,8 +10,10 @@
 html { background: rgba({{surface}}, {{content}}) !important; color: rgb({{on_surface_variant}}) !important; }
 html:has(.videoPlayerContainer) { background: transparent !important; }
 body, .skinBody, #reactRoot, .mainAnimatedPages, .page, .pageContainer, .libraryPage, .itemDetailPage,
-.backgroundContainer:not(.withBackdrop), .detailPageWrapperContainer, .padded-top-focusscale,
+.backgroundContainer, .detailPageWrapperContainer, .padded-top-focusscale,
 .wizardStartForm, .ui-corner-all { background-color: transparent !important; }
+/* the item backdrop art (Display > Backdrops) fills the whole window opaque: the glass replaces it */
+.backdropContainer { display: none !important; }
 .videoPlayerContainer { background-color: transparent !important; }
 /* header bar: tint at the bar-over-content level, blur what scrolls beneath */
 .skinHeader, .skinHeader-withBackground, .detailRibbon {
