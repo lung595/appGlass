@@ -416,8 +416,9 @@ def records(app, write=None):
     recs, changed = scan(app.env, write=write, owned=owned_files(app.state))
     # the scan as it came, for core.detected (status): one scan per run
     app._engine_scan = json.loads(json.dumps(recs))
-    recs = learn.merge(recs, learn.load(app.env))
+    # the app-ids a check saw first: the launcher then claims its learned window
     seen_ids(app, recs)
+    recs = learn.merge(recs, learn.load(app.env))
     sticky(app, recs, save=write)
     app._engine_records, app._engine_changed = recs, changed
     return recs

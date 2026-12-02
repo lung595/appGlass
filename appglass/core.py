@@ -4873,6 +4873,7 @@ def detected(app):
     live = learn.learn(app.env)
     if live:
         learned.update(live)
+    engine.seen_ids(app, recs)      # a launcher claims the window its check saw
     recs = learn.merge(recs, learned)
     engine.sticky(app, recs)
     return recs

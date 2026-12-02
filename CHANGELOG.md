@@ -16,6 +16,7 @@ The project uses [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- An app whose window is named after its binary, not its launcher (Signal's `signal` for its AppImage launcher), no longer shows twice in status and the plugin, once as an opaque app with no launcher. The app-id its check saw now claims the window before the learned windows are merged.
 - The hidden check of an app started by a glass wrapper (the WebKit and Electron routes) now runs an app installed under your HOME, such as an AppImage in `~/AppImages`. The check rewrote that path into its throwaway HOME, where the app is not, so it started nothing and the app stayed opaque as unverifiable.
 - A DMS config copied from another machine, or restored with `dms backup restore`, now gets the theme hook and the user units. The plugin's settings said it was set up, so its start skipped `appglass hook install`, and the glass no longer followed DMS theme changes. The plugin now asks `appglass status` whether the hook is installed on this machine, and installs it once after the start sync when it is not.
 

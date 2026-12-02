@@ -597,6 +597,29 @@ class Routing(unittest.TestCase):
         self.assertEqual(r, {"result": "unverifiable", "reason": "the app cannot run hidden"})
         self.assertFalse(os.path.exists(mark))
 
+    def test_the_window_its_check_saw_is_no_second_app(self):
+        """A window named after the binary (Signal's 'signal' for its
+        dsd-appimage-signal launcher), learned before: once a check saw it,
+        status shows one app, the launcher's, with that app-id too."""
+        g = bin_elf(self.w, "gtkapp", GTK3)
+        self.w.launcher("gtkapp.desktop", desktop("Gtk App", g))
+        harness = self.sb.write("stub-harness", "#!/bin/sh\n"
+                                "echo '{\"result\": \"pass\", \"reason\": \"ok\", "
+                                "\"app_id\": \"GtkWin\"}'\n")
+        os.chmod(harness, 0o755)
+        self.sb.env.update(APPGLASS_VERIFY_HARNESS=harness,
+                           APPGLASS_POWER_SUPPLY=self.sb.path("no-power"),
+                           APPGLASS_NIRI_WINDOWS=self.sb.write("no-windows.json", "[]",
+                                                               base=self.sb.root))
+        self.sb.write("appglass/learned.json", json.dumps({"apps": {"GtkWin": {
+            "toolkit": "gtk3", "evidence": [], "exe": None, "flatpak": None}}}),
+            base=self.sb.cache)
+        self.assertIn("GtkWin", routes(self.sb))
+        self.assertIn("gtkapp: pass", self.run_ok("verify", "gtkapp"))
+        apps = routes(self.sb)
+        self.assertNotIn("GtkWin", apps)
+        self.assertIn("^GtkWin$", apps["gtkapp"]["app_ids"])
+
     def test_a_native_fail_never_pauses_the_glass(self):
         """Native routes are on at once (README): a failed check of one is
         recorded and shown, but writes no plain marker, sends no
