@@ -562,6 +562,8 @@ DELETE_SITES = {
     ("inputs", "drop"),            # the hook digest: its own temp file moved over it
     ("inputs", "save"),            # (engine state, no owned file)
     ("rescue", "write"),           # its own rescue copy of the CLI, replaced whole
+    ("families.electron", "drop_cache"),  # its own app copies in the cache (no owned
+                                   # file: rebuilt from the installed app at launch)
 }
 
 

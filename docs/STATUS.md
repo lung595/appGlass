@@ -40,7 +40,7 @@ Measured in a nested test session (see [apps.md](apps.md) for the numbers):
 - Qt 6 Widgets style plugin: VLC, Kate and Konsole (flatpak).
 - App configs: Kate, mpv, GIMP 3. Zed is partial (it draws its own dark floor).
 - App themes: Obsidian, Herdr, Dux Files, Dux Calendar (partial, see the README table).
-- Forced routes, after their hidden check: Feishin, VSCodium, Kiri (generic WebKit shim),
+- Forced routes, after their hidden check: Feishin, VSCodium, Signal (generic Electron loader), Kiri (generic WebKit shim),
   Jellyfin Desktop, LocalSend, ArtCraft Launcher.
 - DMS level follow, matugen colour follow, automatic routing of new apps.
 - `appglass remove` puts every file back. Created files are deleted (with any edits you made
@@ -88,7 +88,7 @@ From the last review. They are minor, and none of them blocked 0.1.0:
   a cut inside remove's undo write of a file you edited (the original comes back, the cut
   bytes are saved aside).
 - Roadmap items: `appglass setup`, `appglass pause/resume`, a per-app off for Native apps that
-  takes their files out, `appglass set` with dotted app ids, a generic Electron route. See the README.
+  takes their files out, `appglass set` with dotted app ids. See the README.
 
 ## How to resume
 

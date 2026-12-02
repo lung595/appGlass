@@ -9,6 +9,11 @@ does not write one. Instead (docs/gtk3.md, mode B):
   then $XDG_CONFIG_HOME/gtk-3.0/dank-colors.css by absolute file:// URL, then
   the glass rules at the appglass levels. The rules use only the DMS colour
   names (@window_bg_color ...), so they follow dank-colors.css.
+* a GTK3 flatpak (its system launcher) gets the same override, and its
+  `flatpak run` also gets FLATPAK_ARGS for that launch only: the host themes
+  folder read-only (flatpak puts it in the app's own data dir too, where GTK
+  looks for GTK_THEME, which flatpak passes in) and the one file the theme
+  imports by URL. No persistent `flatpak override`.
 * launcher overrides in $XDG_DATA_HOME/applications/ for the apps in APPS:
   copied from the system .desktop file (XDG_DATA_DIRS), with
   ``Exec=env GTK_THEME=AppGlass ...``. A user override that already exists
@@ -51,6 +56,9 @@ GENERIC = True
 ENV_ROUTE = True
 
 ENV_PREFIX = "env GTK_THEME=%s " % THEME
+# a flatpak's `flatpak run`: the theme (found in $XDG_DATA_HOME/themes inside)
+# and dank-colors.css (imported by its host path), read only, this launch only
+FLATPAK_ARGS = "--filesystem=xdg-data/themes:ro --filesystem=xdg-config/gtk-3.0/dank-colors.css:ro"
 MARK = "# appglass: Exec runs with GTK_THEME=%s (GTK3 glass theme)" % THEME
 # only a copy of a system launcher gets the header (a launcher of the
 # user's own is edited without it): adopt --rescue takes it as proof that
@@ -60,8 +68,6 @@ CREATED_MARK = MARK
 
 def accepts(rec):
     """None when a GTK3 record can take the AppGlass theme, else why not."""
-    if rec.get("flatpak"):
-        return "GTK3 flatpak: the AppGlass theme is not visible inside the sandbox"
     if rec.get("user_only"):
         return "a launcher of yours with no system one: left as it is"
     return None
@@ -249,6 +255,8 @@ def themed(text, mark=False):
                 cmd = re.sub(r"(^|\s)GTK_THEME=\S*", r"\1GTK_THEME=" + THEME, cmd, count=1)
             elif not cmd.startswith(ENV_PREFIX):
                 cmd = ENV_PREFIX + cmd
+            if FLATPAK_ARGS not in cmd:
+                cmd = re.sub(r"(\S*flatpak run)(\s)", r"\1 %s\2" % FLATPAK_ARGS, cmd, count=1)
             body = m.group(1) + cmd
         elif re.match(r"^DBusActivatable\s*=\s*true\s*$", body, re.I):
             body = "DBusActivatable=false"   # D-Bus activation would skip Exec
@@ -274,7 +282,7 @@ def undo(env, path, text):
         if ln.strip() == MARK:
             continue
         if _EXEC.match(ln.rstrip("\r\n")):
-            ln = ln.replace(ENV_PREFIX, "", 1)
+            ln = ln.replace(ENV_PREFIX, "", 1).replace(" " + FLATPAK_ARGS, "", 1)
         out.append(ln)
     return "".join(out)
 

@@ -231,8 +231,8 @@ Item {
                 "enabled": true
             }
         }, true).filter(r => r.key === "md.example.Electron")[0];
-        t.check("no route: on says it stays on the fallback", [routeless.on, routeless.reason], [true, "No route yet: stays on the fallback (family feishin does not list this app)"]);
-        t.check("no route, off: the plain reason", byKey["md.example.Electron"].reason, "family feishin does not list this app");
+        t.check("no route: on says it stays on the fallback", [routeless.on, routeless.reason], [true, "No route yet: stays on the fallback (Electron flatpak: the glass copy is for host apps (no route yet))"]);
+        t.check("no route, off: the plain reason", byKey["md.example.Electron"].reason, "Electron flatpak: the glass copy is for host apps (no route yet)");
         // its switch changes nothing on disk: one state, one label, on or off
         const routelessOff = Logic.appRows(status, {
             "md.example.Electron": {

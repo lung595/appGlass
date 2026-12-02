@@ -69,15 +69,20 @@ CATALOGUE = (
     Adapter("dux-json", NATIVE, "none", [], "dux", "the app's ui-settings window colour"),
     Adapter("qt-style", NATIVE, "low", ["qt-widgets"], "qtstyle",
             "QT_STYLE_OVERRIDE=appglass (a Qt style plugin) through a launcher override"),
-    Adapter("app-config", NATIVE, "none", [], ("mpv", "gimp", "kate"),
+    Adapter("app-config", NATIVE, "none", [], ("mpv", "gimp", "kate", "kdeconnect"),
             "the app's own config: a glass background colour (mpv), a user CSS over its theme "
-            "(GIMP), a clear editor colour theme (Kate, under the qt-style glass)"),
+            "(GIMP), a clear editor colour theme (Kate, under the qt-style glass), a glass colour "
+            "scheme (KDE Connect)"),
     Adapter("kvantum", NATIVE, "low", [], None, "a Kvantum theme with translucency"),
     Adapter("gecko", NATIVE, "low", ["gecko"], None,
             "userChrome/userContent for non-browser Gecko apps (Thunderbird)"),
     Adapter("electron-vencord", MOD, "medium", [], "vencord",
             "a Vencord theme with transparency (Discord)",
             "client mods break Discord's terms of service"),
+    Adapter("electron-loader", FORCED, "medium", ["electron"], "electron",
+            "a user-owned copy of the app whose app.asar is a loader: a main-process hook "
+            "plus page CSS/JS from the page's own colours (any host Electron app)",
+            "a copy of the app on disk (reflinked where the filesystem can)"),
     Adapter("electron-hook", FORCED, "medium", ["electron"], ("feishin", "vscodium"),
             "a main-process hook (NODE_OPTIONS when the fuse allows it) plus CSS",
             "may break on app updates"),
@@ -88,7 +93,7 @@ CATALOGUE = (
             "a preload that sets the QML window alpha (Jellyfin)",
             "video playback breaks until the shim re-shows mpv"),
     Adapter("ck-shim", FORCED, "high", ["flutter", "egui", "winit", "iced", "slint"],
-            ("localsend", "artcraft"),
+            ("localsend", "artcraft", "vectorcraft"),
             "a colour-key EGL shim",
             "may force software rendering"),
     Adapter("obs-plugin", FORCED, "medium", [], None, "an OBS plugin plus theme"),
@@ -149,6 +154,19 @@ HAND_FILES = (
      "the Vulkan glass layer manifest (ArtCraft)"),
     (".local/lib/appglass/artcraft/vk/appglass-vkprobe", "ck-shim",
      "the Vulkan device probe (ArtCraft)"),
+    (".local/share/applications/ai.storyteller.vectorcraft.desktop", "ck-shim",
+     "VectorCraft shim launcher"),
+    (".local/bin/appglass-vectorcraft", "ck-shim", "VectorCraft launch wrapper"),
+    (".local/lib/appglass/vectorcraft/appglass-ck.so", "ck-shim",
+     "the colour-key shim (VectorCraft)"),
+    (".local/lib/appglass/vectorcraft/appglass-ck.c", "ck-shim",
+     "the colour-key shim source (VectorCraft)"),
+    (".local/lib/appglass/vectorcraft/vk/libappglass-vk.so", "ck-shim",
+     "the Vulkan glass layer (VectorCraft)"),
+    (".local/lib/appglass/vectorcraft/vk/appglass-vk.json", "ck-shim",
+     "the Vulkan glass layer manifest (VectorCraft)"),
+    (".local/lib/appglass/vectorcraft/vk/appglass-vkprobe", "ck-shim",
+     "the Vulkan device probe (VectorCraft)"),
     (".local/share/applications/org.jeffvli.feishin.desktop", "electron-hook",
      "Feishin shim launcher"),
     (".local/bin/appglass-feishin", "electron-hook", "Feishin launch wrapper"),
@@ -260,7 +278,7 @@ def routes(rec, families):
 
 # adapters that load code into the app (a preload or an inspector): never
 # for a game launcher (its children are games)
-PRELOAD = ("electron-hook", "webkit-shim", "qtquick-shim", "ck-shim")
+PRELOAD = ("electron-loader", "electron-hook", "webkit-shim", "qtquick-shim", "ck-shim")
 # toolkits with no route at all, and why (opaque, never faded)
 NO_ROUTE = {
     "chromium": "Chromium browser: web content has no window alpha",
@@ -363,12 +381,17 @@ def resolve(rec, families, settings=None, gate=None):
         f = families.get(a.FAMILY) if a and a.FAMILY else None
         if f is not None and getattr(f, "GENERIC", False):
             why = f.accepts(rec) if hasattr(f, "accepts") else None
+            # an app the family does not take: opaque, or the fallback look (and the
+            # routeless switch) it had before
+            no, kw = OPAQUE, {}
+            if getattr(f, "REFUSED_FALLBACK", False):
+                no, kw = FALLBACK, {"enabled": _settings.app_enabled(settings, key, a.TIER == NATIVE)}
             if why:
-                return out(a.NAME, OPAQUE, why, state="opaque") | {"implemented": False}
+                return out(a.NAME, no, why, state="opaque", **kw) | {"implemented": False}
             if not _strong(rec):
-                return out(a.NAME, OPAQUE, "weak evidence (%s): opaque until its first window "
+                return out(a.NAME, no, "weak evidence (%s): opaque until its first window "
                            "is learned" % ((rec.get("evidence") or ["?"])[0]),
-                           state="opaque")
+                           state="opaque", **kw)
             if a.FAMILY == "gtk4" and _plain_gtk4(rec):
                 return out("niri-fallback", FALLBACK, PLAIN_GTK4)
             fam, generic = a.FAMILY, True

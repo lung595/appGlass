@@ -74,10 +74,10 @@ def _why(ex):
     return (lines[-1] if lines else "layer build failed")[:200]
 
 
-def layer(ctx):
-    """[probe, so, json] of the Vulkan layer, or raises Conflict when one cannot be built
-    (the probe first: without it the wrapper never takes the GPU route)"""
-    d = shims.lib_dir(ctx.env, APP, "vk")
+def layer(ctx, app=APP):
+    """[probe, so, json] of the Vulkan layer in lib/<app>/vk, or raises Conflict when one
+    cannot be built (the probe first: without it the wrapper never takes the GPU route)"""
+    d = shims.lib_dir(ctx.env, app, "vk")
     probe = shims.build(ctx, VK, os.path.join(d, PROBE),
                         {PROBE + ".c": shims.source(VK, PROBE + ".c")},
                         lambda tc, _: [[tc.cc, "-O2", "-Wall", "-o", PROBE, PROBE + ".c", "-ldl"]],
@@ -95,19 +95,21 @@ def layer(ctx):
                                        mode=0o644)]
 
 
-def apply(ctx):
-    paths = [shims.c_shim(ctx, ADAPTER, APP, "appglass-ck.c", "appglass-ck.so")]
-    paths += shims.copy(ctx, ADAPTER, APP, ("appglass-ck.c",))
+def apply(ctx, app=APP, wrapper=WRAPPER, desktop=DESKTOP, command=COMMAND,
+          without="ArtCraft renders on the CPU route"):
+    """the shim, the layer, the wrapper and the launcher of app (the vectorcraft family
+    takes the same route with its own names)"""
+    paths = [shims.c_shim(ctx, ADAPTER, app, "appglass-ck.c", "appglass-ck.so")]
+    paths += shims.copy(ctx, ADAPTER, app, ("appglass-ck.c",))
     why = None
     try:
-        paths += layer(ctx)
+        paths += layer(ctx, app)
     except Conflict as ex:
         why = _why(ex)
-        ctx.warn_once("cpu:" + why, "the GPU layer was not built (%s): ArtCraft renders on the "
-                      "CPU route" % why)
-    w = shims.wrapper(ctx, ADAPTER, WRAPPER, meta={"layer_why": why} if why else None)
+        ctx.warn_once("cpu:" + why, "the GPU layer was not built (%s): %s" % (why, without))
+    w = shims.wrapper(ctx, ADAPTER, wrapper, meta={"layer_why": why} if why else None)
     paths.append(w)
-    p = shims.launcher(ctx, DESKTOP, w, command=COMMAND)
+    p = shims.launcher(ctx, desktop, w, command=command)
     if p:
         paths.append(p)
     return paths

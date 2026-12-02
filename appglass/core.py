@@ -2208,6 +2208,10 @@ class App:
             return True
         del self.state.owners[name]
         self.state.save()
+        # what a family keeps outside its owned files (the electron copies)
+        drop = getattr(self.families.get(name), "drop_cache", None)
+        if drop:
+            drop(self.env)
         return True
 
     def finish(self):
@@ -2747,8 +2751,11 @@ def app_routes(app, records=None, renders=None, note_removed=False):
         if fam in removed and fam not in app.state.owners and route["effective"] == "glass":
             route.update(effective="fallback", reason="family %s removed (appglass apply "
                          "--only %s sets it up again)" % (fam, fam))
+        fm = app.families.get(fam)
+        # a family that edits a launcher of yours with no system one (USER_LAUNCHER)
         hand = (hand_launcher(app, r) if fam and route["effective"] == "glass"
-                and getattr(app.families.get(fam), "LAUNCHER", False) else None)
+                and getattr(fm, "LAUNCHER", False)
+                and not (r.get("user_only") and getattr(fm, "USER_LAUNCHER", False)) else None)
         if hand:
             t = app.env.tilde(hand)
             route.update(effective="fallback", state="opaque", hand=t,

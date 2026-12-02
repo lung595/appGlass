@@ -13,24 +13,24 @@ The "Measured" lines come from window screenshots taken in a nested niri session
 
 The app lists below name the apps each family lists by hand. The GTK3, GTK4 and Qt routes also take any app of their toolkit that the engine finds ([engine.md](engine.md#routes-by-toolkit)). The full matrix, with the measured result per app, is in [apps.md](apps.md).
 
-TODO(adapters): a generic Electron route through `NODE_OPTIONS`, for Electron apps no family lists.
-
 | Route | Kind | Family | Apps | Default |
 |---|---|---|---|---|
 | [Terminal opacity key](#terminals) | Native | `alacritty`, `kitty`, `foot`, `ghostty`, `wezterm`, `konsole` | Alacritty, kitty, foot, Ghostty, WezTerm, Konsole | on |
 | [GTK4 CSS](#gtk4--libadwaita) | Native | `gtk4` | Nautilus, GNOME Software, Zenity, the file chooser portal, Flatseal (native package), GNOME Web (chrome only); flatpaks: GNOME Text Editor, Mission Center, Resources; any other GTK4 app that uses libadwaita (a plain GTK4 app, with no libadwaita, gets the fallback) | on |
-| [GTK3 theme](#gtk3) | Native | `gtk3` | Solaar, nvidia-settings, any other host GTK3 app | on |
+| [GTK3 theme](#gtk3) | Native | `gtk3` | Solaar, nvidia-settings, GPU Screen Recorder (flatpak), any other GTK3 app | on |
 | [Qt style plugin](#qt-widgets-vlc-kate-konsole) | Native | `qtstyle` | VLC, Kate and Konsole (flatpak), any other host Qt 6 Widgets app (not one that also links Qt Quick/QML: that one keeps the fallback) | on |
 | [App config](#kate-mpv-gimp-zed) | Native | `kate`, `mpv`, `gimp`, `zed` | Kate (editor theme), mpv, GIMP 3, Zed | on |
+| [KDE colour scheme](#kde-connect-kde-colour-scheme) | Native | `kdeconnect` | KDE Connect (the app and the SMS app) | on |
 | [Obsidian snippet](#obsidian) | Native | `obsidian` | Obsidian | on |
 | [Herdr theme](#herdr) | Native | `herdr` | Herdr | on |
 | [Dux keys](#dux-files-and-dux-calendar) | Native | `dux` | Dux Files, Dux Calendar | on |
 | [Vencord theme](#discord-vencord) | Mod | `vencord` | Discord with Vencord | on, after its check |
 | [Electron inspector hook](#feishin-and-vscodium-electron-inspector-hook) | Forced | `feishin`, `vscodium` | Feishin, VSCodium | on, after its check |
+| [Electron loader, generic](#any-electron-app-generic-electron-loader) | Forced | `electron` | Signal, any other host Electron app (AppImage or directory install) | on, after its check |
 | [WebKit shim](#lian-li-webkitgtk-shim) | Forced | `lianli` | Lian Li Linux | on, after its check |
 | [WebKit shim, generic](#any-webkitgtk-app-generic-webkit-shim) | Forced | `webkit` | Kiri, any other host GTK3 WebKitGTK 4.x app | on, after its check |
 | [Qt Quick shim](#jellyfin-qt-quick-shim) | Forced | `jellyfin` | Jellyfin Desktop | on, after its check |
-| [Colour-key shim](#localsend-and-artcraft-colour-key-shim) | Forced | `localsend`, `artcraft` | LocalSend, ArtCraft Launcher (GPU route through a Vulkan layer, else CPU route) | on, after its check |
+| [Colour-key shim](#localsend-and-artcraft-colour-key-shim) | Forced | `localsend`, `artcraft`, `vectorcraft` | LocalSend, VectorCraft (GPU route only), ArtCraft Launcher (GPU route through a Vulkan layer, else CPU route) | on, after its check |
 | [Opaque](#opaque) | | | Steam, Chrome, games, everything else | |
 
 ## Terminals
@@ -62,10 +62,11 @@ TODO(adapters): a generic Electron route through `NODE_OPTIONS`, for Electron ap
 ## GTK3
 
 - **Writes:** a per-app theme, `~/.local/share/themes/AppGlass/gtk-3.0/gtk.css` (Adwaita, then `dank-colors.css`, then the glass rules), launcher overrides in `~/.local/share/applications/` that start the app with `GTK_THEME=AppGlass`, and `~/.config/autostart/solaar.desktop` with the same change, because Solaar is started at login from the system autostart file (an autostart file you already had is edited, backed up). There is no global `gtk-3.0/gtk.css`, so other GTK3 apps are not affected.
-- **Apps:** Solaar, nvidia-settings, and every other host GTK3 app the engine finds (an app that starts other apps and a root GUI excepted; a password manager such as Seahorse gets it too, as password managers get native routes only, never a preload or hook: see [engine.md](engine.md#classes-what-is-never-touched)).
+- **Apps:** Solaar, nvidia-settings, GPU Screen Recorder (flatpak), and every other GTK3 app the engine finds (an app that starts other apps and a root GUI excepted; a password manager such as Seahorse gets it too, as password managers get native routes only, never a preload or hook: see [engine.md](engine.md#classes-what-is-never-touched)).
 - **Measured:** Solaar content 153 (0.600), header bar and bars 166 (0.651), menus 255, glyph cores 255. Source: [gtk3.md](gtk3.md).
 - **Reload:** the sync unit's GTK theme flip (at a DMS colour or level change) makes a running app re-read the theme. After a typed `appglass apply`, restart the app (Solaar is a tray process: quit it first).
 - **Unfocused:** the background stays at the content level, and the text keeps its focused colour (Adwaita's backdrop grey is overridden). On a header bar window the title buttons get no ring when unfocused: `tests/test_gtk3.py` `test_unfocused_widgets_keep_their_text` renders the title buttons and a flat header bar button focused and unfocused with real GTK on broadway and checks their pixels.
+- **Flatpaks:** a GTK3 flatpak's launcher override also adds `--filesystem=xdg-data/themes:ro --filesystem=xdg-config/gtk-3.0/dank-colors.css:ro` to its `flatpak run`, for that launch only (no `flatpak override`): flatpak puts the host themes folder in the app's own data dir too, where GTK looks for `GTK_THEME=AppGlass` (flatpak passes the variable in), and the theme imports `dank-colors.css` by its host path. GPU Screen Recorder 7.0.0 in the hidden session at 0.75: background 191, text, buttons and fields opaque.
 - **Undo:** `appglass remove --only gtk3`. A launcher override you already had is edited, backed up and restored byte for byte.
 - **Limit:** started from a shell, the app does not get `GTK_THEME` and keeps the fallback look.
 
@@ -87,6 +88,14 @@ Native routes through each app's own config files, for the native and the flatpa
 - **GIMP 3:** a marked block at the end of the user `gimp.css`. The canvas stays opaque by design. Measured (flatpak): 153, text 255, popups 255.
 - **Zed:** `theme_overrides` for the active theme in `settings.json`. Partial: Zed 1.28.1 lays a black floor of alpha 0.40 under the window, so the background measures 194, not 153.
 - **Undo:** `appglass remove --only kate` (or `mpv`, `gimp`, `zed`). Source: [apps.md](apps.md).
+
+## KDE Connect (KDE colour scheme)
+
+- **Writes:** `~/.config/kdeconnect.apprc` and `~/.config/kdeconnect.smsrc` (owned; the apps read them and never write them): the `[Colors:*]` groups of a KDE colour scheme from the DMS colours. Kirigami reads the app's own config with kdeglobals under it, so only these two apps change: no kdeglobals, no environment, no launcher.
+- **Levels:** the window paints the Window colour and a page lays a 50/50 mix of the Window and View colours over it, so both get alpha `1 - sqrt(1 - content)` and the page lands at the content level; the Header colour lands the header at the bar level. Buttons, tooltips and the selection stay opaque.
+- **Measured** (hidden session, 0.75, first screen, no paired device): app 192, SMS app 192, text opaque.
+- **Limits:** Kirigami paints menus and dialogs with the same View and Window colours, so they are glass (about the content level), not opaque. Text fields use the View colour: denser than the page, not opaque. A running app keeps its colours until it restarts.
+- **Undo:** `appglass remove --only kdeconnect`.
 
 ## Obsidian
 
@@ -144,6 +153,18 @@ Feishin and VSCodium have no CSS hook of their own. This version uses the Node i
 - **Undo:** `appglass remove --only feishin` (or `vscodium`). The next launch is the plain app.
 TODO(engine): a `NODE_OPTIONS=--require` route needs no port and ranks first where the fuse allows it (Feishin's does); port routes get a "port" badge, and one setting in Settings > Advanced turns them all off.
 
+## Any Electron app (generic Electron loader)
+
+- **Who:** found by its toolkit: a host Electron app, an AppImage (detect reads the AppImage's squashfs directory table, as bytes, for `resources/app.asar`; nothing in the image runs) or a directory install whose launcher starts a file of the folder that holds `resources/app.asar` (Signal, Slack, Element, OpenWhispr, ...). Obsidian, Discord, Feishin and VSCodium keep their own families. Not a flatpak (the copy is for host apps), not a launcher script outside the app's folder (the copy would not be reached): those keep the fallback look, and `appglass status` says why.
+- **Why a copy:** most Electron apps turn the outside hooks off with their fuses (`NODE_OPTIONS` and `--inspect` off, `OnlyLoadAppFromAsar` on: Signal 8.x), so the only code the app loads is its own `resources/app.asar`. appglass never changes the installed app. The wrapper keeps a user-owned copy in `~/.cache/appglass/electron/<key>/<sig>/` (an AppImage unpacked with its own `--appimage-extract`, a directory install copied with `cp --reflink=auto`, so no extra space on btrfs or XFS), renames the copy's `app.asar` to `_app.asar` and puts a loader asar in its place: `agl-loader.js` installs `agl-hook.js` (the Feishin hook: the window background cleared, the page CSS and script) and starts the app's own main script. The loader asar keeps the app's `name`, `productName` and `version`, so its profile, its Wayland app-id and its single-instance lock stay the app's. An update of the app (or of the loader) makes a new copy at the next launch, and the copies no process runs from are deleted. Asar integrity is not checked on Linux.
+- **Writes:** in `~/.local/lib/appglass/electron/`: `agl-copy.py`, `agl-loader.js`, `agl-hook.js`, `electron-glass.js` (the WebKit route's page script), `electron-glass.css.tmpl` and `electron-glass.css` (the levels, rendered at every start); the wrapper `~/.local/bin/appglass-electron`, and per app `Exec=appglass-electron <key> <its Exec>`: an override of a system launcher, or your own launcher edited in place (an AppImage's, written by a software center), backed up and put back by remove.
+- **How:** the same page script as the generic WebKit route: the page colour at the content level, large boxes of another colour at the bar level, popups left opaque, text never touched. An AppImage's copy runs with `APPIMAGE` set to the original file, so its updater replaces the AppImage, not the copy.
+- **Measured:** Signal 8.x (AppImage) in the hidden session at 0.75, on its first screen (no account): background 191 for 191, 23769 opaque text pixels.
+- **niri rule `opacity 0.999`:** the same as Feishin: Chromium marks the whole window opaque, so the family is in the blend block.
+- **Check:** with no network, in the hidden session. The copy is made before the session waits for the window (`verify_prepare`, masked as the app is), in the real `~/.cache` (a copy in the check's throwaway HOME would sit in the runtime dir's RAM). An apply deletes the copies of the apps that are not glass (a check that did not pass, an app switched off). The first check passes, the apply edits your launcher, and that changes the app's fingerprint once, so a second check runs right after. `tests/test_electron.py` runs the family in a sandbox: Signal waits at default settings, `appglass verify` passes, the next apply puts the wrapper in its launcher, and remove gives every byte back.
+- **Default:** on, live per app once its hidden check passes. Switch an app off in Settings > Apps.
+- **Undo:** `appglass remove --only electron`: the launchers come back and the copies are deleted (one an app still runs from goes at its next glass launch). The next launch is the plain app.
+
 ## Lian Li (WebKitGTK shim)
 
 - **Writes:** `appglass-wk.so` built with `gcc` in `~/.local/lib/appglass/lianli/`, the page CSS, the wrapper `~/.local/bin/appglass-lianli` and a launcher override. The shim is preloaded for that one launch: it clears the WebView background, gives the window an alpha visual and adds the CSS.
@@ -187,11 +208,12 @@ Flutter and egui apps draw everything themselves into one surface. The shim repl
   | plain | `APPGLASS_ARTCRAFT=off`, the check not passed yet (waiting, stale, paused), a light system theme, no keys, or neither route possible | the launcher as it ships, opaque |
 
   `appglass status`, `doctor` and the plugin's app row say which route it takes and why.
-- **Measured:** LocalSend on the real desktop at 0.80: background 204, text 255. ArtCraft at 0.80 on the CPU route: background 204, text 255. ArtCraft 0.19.2 in the headless harness at 0.60, both routes: content 153, bar 166, text 255; scrolling costs about 25 times less CPU on the GPU route at 60 Hz ([artcraft-gpu.md](artcraft-gpu.md#the-installed-family-headless-harness)). See [flutter.md](flutter.md), [gpu.md](gpu.md) and the [issue draft](issue-dms.md#screenshots).
+- **VectorCraft** (family `vectorcraft`, from the makers of ArtCraft, the same egui on wgpu) takes ArtCraft's GPU route with its own keys (its canvas and cards at the content level, its tool, panel and menu bars at the bar level), its own build of the shim and the layer in `~/.local/lib/appglass/vectorcraft/`, and the wrapper `appglass-vectorcraft`. It has no CPU route: with no layer, no Vulkan device that is not the CPU, or `APPGLASS_VECTORCRAFT=off`, it starts plain. It keeps its own dark theme whatever the system scheme says. It is a drawing app: a shape filled with a colour close to a key (a dark blue-grey) turns glass with the panels; the artboard is white by default.
+- **Measured:** LocalSend on the real desktop at 0.80: background 204, text 255. ArtCraft at 0.80 on the CPU route: background 204, text 255. VectorCraft 0.25.1 in the hidden session at 0.75: background 191 for 191 (94 % of the window), text opaque. ArtCraft 0.19.2 in the headless harness at 0.60, both routes: content 153, bar 166, text 255; scrolling costs about 25 times less CPU on the GPU route at 60 Hz ([artcraft-gpu.md](artcraft-gpu.md#the-installed-family-headless-harness)). See [flutter.md](flutter.md), [gpu.md](gpu.md) and the [issue draft](issue-dms.md#screenshots).
 - **Limit:** the colour keys are per app and per light/dark theme. A colour that is not a key stays opaque: a miss fails safe, it never fades text.
 - **Keys:** the keys are data, one file per app version and dark or light mode (`~/.cache/appglass/keys/`), read by the wrapper through `appglass keys`, so an update or a theme flip needs no wrapper edit.
 - **Default:** on, live once its hidden check passes. Switch it off in Settings > Apps.
-- **Undo:** `appglass remove --only localsend,artcraft`.
+- **Undo:** `appglass remove --only localsend,artcraft,vectorcraft`.
 
 TODO(adapters): colour keys learned from a hidden capture, for apps with no hand-made keys. The learner exists (`python3 -m appglass.keylearn`, measured by hand on Saber and Sublime Text in [apps.md](apps.md)), but no family uses learned keys yet.
 

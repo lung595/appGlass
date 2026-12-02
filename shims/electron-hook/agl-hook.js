@@ -4,6 +4,7 @@
 //   - NODE_OPTIONS:  NODE_OPTIONS="--require /path/agl-hook.js" (only if the fuse allows it AND exe is named "electron")
 //   - inspector:     Runtime.evaluate `require('/path/agl-hook.js')` over --inspect
 // Env: AGL_CSS=<css file> (the file is re-read on every page load, so a DMS/matugen rewrite applies on reload)
+//      AGL_JS=<script file> run in the page's main frame on every page load (the generic route's page marker)
 //      AGL_MATCH=<regex on page URL> (default: all), AGL_LOG=1
 'use strict';
 const fs = require('fs');
@@ -26,7 +27,8 @@ function install() {
   const { app, BrowserWindow, webContents } = electron;
   const CLEAR = '#00000000';
   const match = AGL.MATCH ? new RegExp(AGL.MATCH) : null;
-  const readCss = () => { try { return fs.readFileSync(AGL.CSS || '', 'utf8'); } catch (e) { return ''; } };
+  const read = (p) => { try { return p ? fs.readFileSync(p, 'utf8') : ''; } catch (e) { return ''; } };
+  const readCss = () => read(AGL.CSS);
   // 1) every later setBackgroundColor on a glass window stays clear (Discord, VS Code re-set it on theme change)
   const proto = Object.getPrototypeOf(BrowserWindow.prototype).setBackgroundColor ? Object.getPrototypeOf(BrowserWindow.prototype) : BrowserWindow.prototype;
   const orig = proto.setBackgroundColor;
@@ -39,6 +41,8 @@ function install() {
     const old = keys.get(wc);
     if (old) wc.removeInsertedCSS(old).catch(() => {});
     wc.insertCSS(c, { cssOrigin: 'user' }).then(k => { keys.set(wc, k); log('css', url, c.length); }).catch(e => log('css err', e));
+    const js = read(AGL.JS);
+    if (js) wc.executeJavaScript(js, true).then(() => log('js', url, js.length)).catch(e => log('js err', e));
   }
   function glass(w) {
     if (w.__agl) return; w.__agl = true;

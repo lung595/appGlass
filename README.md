@@ -42,15 +42,15 @@ DMS 2.0.0 or newer, niri and Python 3.11 or newer. Some apps need more tools:
 | DMS (Dux Modular Shell, formerly DankMaterialShell) | 2.0.0 or newer | The glass level and the settings page |
 | niri | Any recent version | The window rules |
 | Python | 3.11 or newer, standard library only | Everything (`appglass` is a Python program) |
-| `gcc` | Any | The small C shims (Lian Li and the other WebKitGTK apps, LocalSend, ArtCraft) |
+| `gcc` | Any | The small C shims (Lian Li and the other WebKitGTK apps, LocalSend, ArtCraft, VectorCraft) |
 | EGL headers (`EGL/egl.h`) | Any | The colour-key shim (LocalSend, and ArtCraft when its Vulkan layer cannot run) |
-| Vulkan headers (`vulkan/vk_layer.h`) | Any | The Vulkan layer (ArtCraft) |
+| Vulkan headers (`vulkan/vk_layer.h`) | Any | The Vulkan layer (ArtCraft, and VectorCraft, which has no route without it) |
 | `g++`, Qt 6 headers, `moc` and `pkg-config` | Qt 6 | VLC (its Qt style plugin is built from source) and the Qt shims |
 | Host Qt | 6.11 or newer | Jellyfin Desktop only |
 | A DMS window rule with an opacity | No match, blur on | The glass level itself (optional, see below) |
 | `gamescope`, `niri`, `dbus-run-session` and `ffmpeg` | Any | The hidden check of the Forced and Mod routes. Without them the check cannot run, and those routes stay plain |
 | `bwrap` (bubblewrap), with user namespaces | Any | Every hidden check (host and flatpak apps alike): each one runs with no network, no system bus and no session bus of yours, in a bwrap namespace. Without it no Forced or Mod app is checked, and those routes stay plain unless you switch them on |
-| `jq` | Any | The glass launchers of the Forced routes: Feishin, VSCodium, Lian Li and the other WebKitGTK apps (Kiri, ...), LocalSend, ArtCraft and Jellyfin. Also putting Vencord back after a Discord update, with the Vencord installer CLI kept at `~/.local/share/appglass/VencordInstallerCli-linux` ([how](docs/routes.md#discord-vencord)) |
+| `jq` | Any | The glass launchers of the Forced routes: Feishin, VSCodium, the other Electron apps (Signal, ...), Lian Li and the other WebKitGTK apps (Kiri, ...), LocalSend, ArtCraft and Jellyfin. Also putting Vencord back after a Discord update, with the Vencord installer CLI kept at `~/.local/share/appglass/VencordInstallerCli-linux` ([how](docs/routes.md#discord-vencord)) |
 
 </details>
 
@@ -122,7 +122,7 @@ The widget is optional. The glass works without it.
 
 The GIFs are crossfades between real screenshots, taken in a separate test session. The level label in the first GIF was added afterwards. The music window is a small libadwaita demo app: it gets its glass from the GTK4 CSS that libadwaita apps read, so it needs no routing. Plain GTK4 apps without libadwaita stay opaque (not tested). Apps of other toolkits are routed by the sync unit within seconds.
 
-- **Only the background turns glass.** niri keeps the window at `opacity 1.0` (0.999 for the few apps whose window says it is opaque: Feishin, VSCodium, Obsidian and the WebKitGTK apps, so niri still draws what is behind them). Each app paints its own background with alpha. Text, icons and logos stay fully opaque.
+- **Only the background turns glass.** niri keeps the window at `opacity 1.0` (0.999 for the few apps whose window says it is opaque: Feishin, VSCodium, the other Electron apps, Obsidian and the WebKitGTK apps, so niri still draws what is behind them). Each app paints its own background with alpha. Text, icons and logos stay fully opaque.
 - **Three levels, from one number.** Content follows the DMS level. Bars (header bars, sidebars, tab bars) stay at `max(content, 0.65)`. Menus, popovers and dialogs stay opaque.
 - **Colours follow DMS.** A wallpaper or scheme change re-renders the app colours through the matugen hook.
 - **An unfocused window looks the same as a focused one.** appglass adds no unfocused fade, and on GTK it keeps Adwaita from greying the text of an unfocused window.
@@ -160,21 +160,26 @@ The status is what [docs/apps.md](docs/apps.md) measured: **Works** (glass, meas
 | GTK4 CSS | Native | Resources | Works; popups not checked (no menu was opened) |
 | GTK4 CSS | Native | GNOME Software, Zenity, the file chooser, Flatseal, other libadwaita apps | Untested: the same CSS, not launched; plain GTK4 apps without libadwaita stay opaque (not tested) |
 | GTK3 theme | Native | Solaar, nvidia-settings | Partial: dialog bodies stay opaque |
-| GTK3 theme | Native | Other host GTK3 apps | Untested |
+| GTK3 theme | Native | GPU Screen Recorder (flatpak) | Works (measured in the hidden session; buttons and fields stay opaque) |
+| GTK3 theme | Native | Other GTK3 apps, host and flatpak | Untested |
 | Qt style plugin | Native | VLC, Kate, Konsole (flatpak) | Works |
 | Qt style plugin | Native | Other host Qt 6 Widgets apps | Untested |
 | App config | Native | Kate (editor theme), mpv, GIMP 3 | Works |
 | App config | Native | Zed | Partial: Zed lays its own dark floor under the glass |
+| App config | Native | KDE Connect (app and SMS) | Partial: measured in the hidden session; menus and dialogs are glass too, not opaque |
 | App theme | Native | Obsidian, Herdr, Dux Files, Dux Calendar | Partial: depends on the vault theme (Obsidian), some panes keep their fills (Herdr), bars clearer than content (Dux) |
 | Vencord theme | Mod | Discord with Vencord | Untested: expected partial, not measured (Discord needs a signed-in account); needs the Vencord client mod |
 | Electron inspector hook | Forced | Feishin | Works, after its check |
 | Electron inspector hook | Forced | VSCodium | Works, after its check; popups not checked (no menu was opened) |
+| Electron loader (a copy of the app) | Forced | Signal (AppImage) | Works, after its check (measured on its first screen, no account) |
+| Electron loader (a copy of the app) | Forced | Element, Slack, other host Electron apps (AppImages, directory installs) | Untested: the same route, not run on another app; Electron flatpaks get the fallback |
 | WebKit shim | Forced | Lian Li Linux | Not glass by default: the shim paints the glass, but its hidden check cannot judge it (with its daemon hidden it shows a "Waiting for daemon" dialog), so the check is unverifiable and Lian Li stays opaque until you switch it on (then it stays glass) |
 | Generic WebKit shim | Forced | Kiri | Works, after its check (measured on its setup screen) |
 | Generic WebKit shim | Forced | Other host GTK3 WebKitGTK 4.x and Tauri apps whose window is the web view | Untested: the same route, not run on another app; native widgets beside the view keep it opaque; WebKitGTK flatpaks and WebKitGTK 6 (GTK4) apps get the fallback |
 | Qt Quick shim | Forced | Jellyfin Desktop | Works, after its check |
 | Colour-key shim | Forced | LocalSend, ArtCraft Launcher | Works, after its check |
-| None | None | Steam, Chrome, Java, Tk, X11 apps of other toolkits, Electron apps with no hook | Fallback: opaque by default, they follow the fallback mode |
+| Colour-key shim (GPU route) | Forced | VectorCraft | Works, after its check (measured on its welcome screen; a shape close to a key colour turns glass too) |
+| None | None | Steam, Chrome, Java, Tk, X11 apps of other toolkits, Electron flatpaks | Fallback: opaque by default, they follow the fallback mode |
 | None | None | Games, root GUIs, Qt flatpaks on the KDE runtime (Kate and Konsole excepted) | Opaque: in every fallback mode |
 
 Steam has no route and no switch in **Settings → Apps**: it shows *Fallback* and follows the fallback mode.
@@ -340,7 +345,6 @@ These are plans, not promises. They have no dates.
 
 **Later**
 
-- A generic Electron route through `NODE_OPTIONS`, for Electron apps with no hook.
 - `appglass report <key>`: a scrubbed record for bug reports.
 - Filter chips and a "Run check now" button in the settings page.
 - WebKitGTK apps: re-mark only the changed part of the page when the body class or the root style changes,

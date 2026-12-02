@@ -511,11 +511,35 @@ class ElectronHook(Tmp):
             self.assertNotIn("LD_PRELOAD", text)
 
 
+class ElectronLoader(unittest.TestCase):
+    """appglass-electron hands the app only AGL_* (and APPIMAGE, what an
+    AppImage's own runtime sets); the loader asar installs agl-hook.js, which
+    deletes AGL_* (ElectronHook), before the app's own main script runs."""
+
+    def test_wrapper_passes_only_hook_env(self):
+        with open(shim("electron-loader", "appglass-electron")) as f:
+            text = f.read()
+        execs = re.findall(r"(?m)^exec env (.*)$", text)
+        self.assertEqual(len(execs), 1)
+        self.assertEqual([v for v in re.findall(r"\b([A-Z_]+)=", execs[0]) if not v.startswith("AGL_")], [])
+        self.assertEqual(re.findall(r"\bexport (\w+)", text), ["APPIMAGE"])
+        self.assertNotIn("LD_PRELOAD", text)
+        self.assertNotIn("NODE_OPTIONS", text)
+
+    def test_hook_before_the_app(self):
+        with open(shim("electron-loader", "agl-loader.js")) as f:
+            text = f.read()
+        hook = text.index("require('./agl-hook.js')")
+        self.assertLess(hook, text.index("require(main)"))
+        self.assertLess(hook, text.index("import(require('url')"))
+
+
 class Coverage(unittest.TestCase):
     """A new shim comes with its scrub test here."""
 
     COVERED = {"qt-style": QtStyle, "ck-shim": CkShim, "webkit-shim": WebkitShim,
-               "qtquick-shim": QtQuickShim, "electron-hook": ElectronHook, "vklayer": VkLayer}
+               "qtquick-shim": QtQuickShim, "electron-hook": ElectronHook, "vklayer": VkLayer,
+               "electron-loader": ElectronLoader}
     NO_ENV = {"electron-vencord": "a stylesheet read by Vencord, no process env",
               "sync": "systemd units of appglass itself, no app env",
               "verify": "appglass verify's own hidden session (env -i, a throwaway HOME): "

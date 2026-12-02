@@ -112,13 +112,14 @@
       "families": [
         "mpv",
         "gimp",
-        "kate"
+        "kate",
+        "kdeconnect"
       ],
       "family": "mpv",
       "implemented": true,
       "name": "app-config",
       "risk": "none",
-      "summary": "the app's own config: a glass background colour (mpv), a user CSS over its theme (GIMP), a clear editor colour theme (Kate, under the qt-style glass)",
+      "summary": "the app's own config: a glass background colour (mpv), a user CSS over its theme (GIMP), a clear editor colour theme (Kate, under the qt-style glass), a glass colour scheme (KDE Connect)",
       "tier": "native",
       "toolkits": [],
       "why": ""
@@ -159,6 +160,21 @@
       "tier": "mod",
       "toolkits": [],
       "why": "client mods break Discord's terms of service"
+    },
+    {
+      "families": [
+        "electron"
+      ],
+      "family": "electron",
+      "implemented": true,
+      "name": "electron-loader",
+      "risk": "medium",
+      "summary": "a user-owned copy of the app whose app.asar is a loader: a main-process hook plus page CSS/JS from the page's own colours (any host Electron app)",
+      "tier": "forced",
+      "toolkits": [
+        "electron"
+      ],
+      "why": "a copy of the app on disk (reflinked where the filesystem can)"
     },
     {
       "families": [
@@ -211,7 +227,8 @@
     {
       "families": [
         "localsend",
-        "artcraft"
+        "artcraft",
+        "vectorcraft"
       ],
       "family": "localsend",
       "implemented": true,
@@ -416,7 +433,7 @@
       "toolkit": "gpui"
     },
     {
-      "adapter": "electron-hook",
+      "adapter": "electron-loader",
       "app_ids": [
         "^md\\.example\\.Electron$"
       ],
@@ -429,7 +446,7 @@
       "injected": false,
       "key": "md.example.Electron",
       "name": "md.example.Electron",
-      "reason": "family feishin does not list this app",
+      "reason": "Electron flatpak: the glass copy is for host apps (no route yet)",
       "risk": "medium",
       "route": null,
       "routes": [],
@@ -659,6 +676,11 @@
       "enabled": true,
       "installed": true
     },
+    "electron": {
+      "applied": [],
+      "enabled": true,
+      "installed": false
+    },
     "feishin": {
       "applied": [],
       "enabled": true,
@@ -704,6 +726,11 @@
       "enabled": true,
       "installed": false
     },
+    "kdeconnect": {
+      "applied": [],
+      "enabled": true,
+      "installed": false
+    },
     "kitty": {
       "applied": [],
       "enabled": true,
@@ -738,6 +765,11 @@
       "applied": [],
       "enabled": true,
       "installed": true
+    },
+    "vectorcraft": {
+      "applied": [],
+      "enabled": true,
+      "installed": false
     },
     "vencord": {
       "applied": [],
@@ -933,6 +965,62 @@
       "path": "~/.local/lib/appglass/artcraft/vk/appglass-vkprobe",
       "status": "absent",
       "what": "the Vulkan device probe (ArtCraft)"
+    },
+    {
+      "adapter": "ck-shim",
+      "implemented": true,
+      "owner": null,
+      "path": "~/.local/share/applications/ai.storyteller.vectorcraft.desktop",
+      "status": "absent",
+      "what": "VectorCraft shim launcher"
+    },
+    {
+      "adapter": "ck-shim",
+      "implemented": true,
+      "owner": null,
+      "path": "~/.local/bin/appglass-vectorcraft",
+      "status": "absent",
+      "what": "VectorCraft launch wrapper"
+    },
+    {
+      "adapter": "ck-shim",
+      "implemented": true,
+      "owner": null,
+      "path": "~/.local/lib/appglass/vectorcraft/appglass-ck.so",
+      "status": "absent",
+      "what": "the colour-key shim (VectorCraft)"
+    },
+    {
+      "adapter": "ck-shim",
+      "implemented": true,
+      "owner": null,
+      "path": "~/.local/lib/appglass/vectorcraft/appglass-ck.c",
+      "status": "absent",
+      "what": "the colour-key shim source (VectorCraft)"
+    },
+    {
+      "adapter": "ck-shim",
+      "implemented": true,
+      "owner": null,
+      "path": "~/.local/lib/appglass/vectorcraft/vk/libappglass-vk.so",
+      "status": "absent",
+      "what": "the Vulkan glass layer (VectorCraft)"
+    },
+    {
+      "adapter": "ck-shim",
+      "implemented": true,
+      "owner": null,
+      "path": "~/.local/lib/appglass/vectorcraft/vk/appglass-vk.json",
+      "status": "absent",
+      "what": "the Vulkan glass layer manifest (VectorCraft)"
+    },
+    {
+      "adapter": "ck-shim",
+      "implemented": true,
+      "owner": null,
+      "path": "~/.local/lib/appglass/vectorcraft/vk/appglass-vkprobe",
+      "status": "absent",
+      "what": "the Vulkan device probe (VectorCraft)"
     },
     {
       "adapter": "electron-hook",

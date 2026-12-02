@@ -199,6 +199,25 @@
    "evidence": "docs/gtk3.md"
   },
   {
+   "app": "GPU Screen Recorder 7.0.0 (flatpak)",
+   "toolkit": "GTK3",
+   "family": "gtk3",
+   "route": "AppGlass theme by launcher override, its `flatpak run` given the theme folder and dank-colors.css read only for that launch (no flatpak override). Its hidden check (appglass verify) at 0.75 on its first screen: background 191 for 191, 121265 opaque text px, buttons and fields opaque; sandbox apply/verify/remove round trip byte-identical",
+   "tested": "earlier",
+   "result": "glass",
+   "evidence": "tests/test_gtk3.py, docs/routes.md#gtk3"
+  },
+  {
+   "app": "KDE Connect 26.08 (app and SMS)",
+   "toolkit": "Qt Quick / Kirigami",
+   "family": "kdeconnect",
+   "route": "a KDE colour scheme with glass Window, View and Header backgrounds in kdeconnect.apprc and kdeconnect.smsrc (the apps' own config). Its hidden check (appglass verify) at 0.75 on the first screen (no paired device): app 192, SMS app 192, text opaque; sandbox apply/verify/remove round trip byte-identical",
+   "tested": "earlier",
+   "result": "partial",
+   "reason": "menus and dialogs use the same colours: glass, not opaque",
+   "evidence": "tests/test_kdeconnect.py, docs/routes.md#kde-connect-kde-colour-scheme"
+  },
+  {
    "app": "VLC 3.0.24",
    "toolkit": "Qt6 Widgets",
    "family": "qtstyle",
@@ -247,6 +266,15 @@
    "evidence": "docs/artcraft-gpu.md, docs/gpu.md"
   },
   {
+   "app": "VectorCraft 0.25.1",
+   "toolkit": "egui / wgpu",
+   "family": "vectorcraft",
+   "route": "ck-shim GPU route (ArtCraft's Vulkan colour-key layer) with its own keys, no CPU route; on by default, live after its check. Its hidden check (appglass verify) at 0.75 on its welcome screen: background 191 for 191 (94 %), 55901 opaque text px; sandbox apply/verify/remove round trip byte-identical",
+   "tested": "earlier",
+   "result": "glass",
+   "evidence": "tests/test_vectorcraft.py, docs/routes.md#localsend-and-artcraft-colour-key-shim"
+  },
+  {
    "app": "Feishin (flatpak)",
    "toolkit": "Electron",
    "family": "feishin",
@@ -254,6 +282,15 @@
    "tested": "earlier",
    "result": "glass",
    "evidence": "docs/routes.md#feishin-and-vscodium-electron-inspector-hook, docs/issue-dms.md#screenshots"
+  },
+  {
+   "app": "Signal 8.x (AppImage)",
+   "toolkit": "Electron",
+   "family": "electron",
+   "route": "electron-loader: a user-owned copy whose app.asar is a loader (agl-hook.js + page CSS/JS from the page's own colours), found by toolkit (any host Electron AppImage or directory install); on by default, live after its check. Its hidden check (appglass verify) at 0.75 on its first screen (no account): background 191 for 191, 23769 opaque text px; sandbox apply/verify/remove round trip byte-identical",
+   "tested": "earlier",
+   "result": "glass",
+   "evidence": "tests/test_electron.py, docs/routes.md#any-electron-app-generic-electron-loader"
   },
   {
    "app": "Jellyfin Desktop 2.0.0 (flatpak)",
@@ -360,31 +397,21 @@
   {
    "app": "Element",
    "toolkit": "Electron",
-   "family": "-",
-   "route": "electron-hook (Feishin hook)",
+   "family": "electron",
+   "route": "electron-loader (generic: a host AppImage or directory install)",
    "tested": "probe",
    "result": "opaque",
-   "reason": "fuses deny the inspector and NODE_OPTIONS, so the hook cannot load; needs an electron-fuse adapter (user copy of the binary with the fuse flipped)",
-   "evidence": "b5b/results.json"
-  },
-  {
-   "app": "Signal",
-   "toolkit": "Electron",
-   "family": "-",
-   "route": "electron-hook (Feishin hook)",
-   "tested": "probe",
-   "result": "opaque",
-   "reason": "fuses deny the inspector and NODE_OPTIONS; B5b reached 204 only with an app.asar loader shim (electron-loader route, not built)",
+   "reason": "the B5b probe: fuses deny the inspector and NODE_OPTIONS; the generic electron-loader route takes a host install, not run on this app (an Electron flatpak keeps the fallback)",
    "evidence": "b5b/results.json"
   },
   {
    "app": "Slack",
    "toolkit": "Electron",
-   "family": "-",
-   "route": "electron-hook",
+   "family": "electron",
+   "route": "electron-loader (generic: a host AppImage or directory install)",
    "tested": "probe",
    "result": "opaque",
-   "reason": "same fuses as Signal; needs the electron-loader route",
+   "reason": "the B5b probe: fuses deny the inspector and NODE_OPTIONS; the generic electron-loader route takes a host install, not run on this app (an Electron flatpak keeps the fallback)",
    "evidence": "b5b/results.json"
   },
   {

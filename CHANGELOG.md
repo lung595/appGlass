@@ -6,8 +6,17 @@ The project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- **Signal and the other Electron apps get glass.** A new generic route (family `electron`) takes every host Electron app no family lists: an AppImage or a directory install. Most of them turn the outside hooks off with their fuses, so the app runs from a user-owned copy in `~/.cache/appglass/electron`, whose `app.asar` is a loader that installs the Feishin hook and starts the app. The installed app is never changed. The page is marked by its own colours, as in the WebKit route. Each app goes live once its hidden check passes; Signal's passes. Electron flatpaks keep the fallback look.
+- **VectorCraft gets glass.** A new family (`vectorcraft`) gives it ArtCraft's GPU route (the Vulkan colour-key layer) with its own keys. It has no CPU route: without a Vulkan GPU it starts plain. Its hidden check passes.
+- **KDE Connect gets glass** (the app and the SMS app): a KDE colour scheme from the DMS colours in their own config files, `kdeconnect.apprc` and `kdeconnect.smsrc`. Menus and dialogs are glass too.
+- **GTK3 flatpaks get glass** (GPU Screen Recorder). Their launcher override lends the AppGlass theme and `dank-colors.css` to that run, read only, with no `flatpak override`.
+- detect now reads an AppImage's file list, as bytes, so an Electron AppImage is found by its `resources/app.asar`, not guessed from its name. Nothing in the image runs.
+
 ### Fixed
 
+- The hidden check of an app started by a glass wrapper (the WebKit and Electron routes) now runs an app installed under your HOME, such as an AppImage in `~/AppImages`. The check rewrote that path into its throwaway HOME, where the app is not, so it started nothing and the app stayed opaque as unverifiable.
 - A DMS config copied from another machine, or restored with `dms backup restore`, now gets the theme hook and the user units. The plugin's settings said it was set up, so its start skipped `appglass hook install`, and the glass no longer followed DMS theme changes. The plugin now asks `appglass status` whether the hook is installed on this machine, and installs it once after the start sync when it is not.
 
 ## [0.1.6] - 2026-12-02

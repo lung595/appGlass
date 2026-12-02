@@ -1,8 +1,9 @@
 """detect: which toolkit draws each installed app (static, read-only).
 
 Never starts an app. Reads only .desktop files, flatpak metadata files, ELF
-dynamic sections (parsed here, no readelf), wrapper scripts and directory
-listings. The result is one record per launcher:
+dynamic sections (parsed here, no readelf), wrapper scripts, directory
+listings and an AppImage's own directory table (appglass.squashfs: as
+bytes, nothing in it runs). The result is one record per launcher:
 
     key          the desktop id without ".desktop" (the settings.json apps key)
     desktop_id   e.g. "org.gnome.Nautilus.desktop"
@@ -27,6 +28,8 @@ import os
 import re
 import shlex
 import struct
+
+from . import squashfs
 
 FUSE_SENTINEL = b"dL7pKGdnNz796PbbjQWNKmHXBZaB9tsX"
 FUSES = ("RunAsNode", "EnableCookieEncryption", "EnableNodeOptionsEnvironmentVariable",
@@ -186,8 +189,9 @@ def _root_in_script(txt):
 
 
 APPIMAGE_MAGIC = b"AI\x02"
-# an AppImage is not opened (the squashfs reader is deferred): its toolkit is
-# guessed from its name, weak evidence only (opaque until learned)
+# an AppImage is read as bytes for one marker (appglass.squashfs: resources/app.asar
+# at its top, an Electron app); else its toolkit is guessed from its name,
+# weak evidence only (opaque until learned)
 APPIMAGE_HINTS = (
     (r"(?i)obsidian|discord|slack|signal|element|vscodium|visual.?studio|joplin|bitwarden"
      r"|electron|feishin|heroic|logseq|notion", "electron"),
@@ -448,6 +452,11 @@ def parse_desktop(path):
     return out
 
 
+# the generic families' wrappers (<wrapper> <key> <the app's command>): a
+# launcher of yours with no system one carries the wrapper in its own Exec=
+GENERIC_WRAPPERS = ("appglass-electron",)
+
+
 def exec_argv(exec_line):
     s = re.sub(r"%[a-zA-Z%]", "", exec_line or "")
     try:
@@ -455,6 +464,8 @@ def exec_argv(exec_line):
     except ValueError:
         argv = s.split()
     out = list(argv)
+    if len(out) > 2 and os.path.basename(out[0]) in GENERIC_WRAPPERS:
+        out = out[2:]
     if out and os.path.basename(out[0]) == "env":
         out.pop(0)
         while out and (out[0].startswith("-") or "=" in out[0]):
@@ -603,6 +614,8 @@ class Probe:
                 if re.search(rx, name):
                     self.add(tk, "AppImage name %s" % name, weak=True)
                     break
+            if squashfs.has(real, "resources/app.asar"):
+                self.add("electron", "file resources/app.asar in the AppImage")
             return
         d = os.path.dirname(real)
         for dd in (d, os.path.dirname(d)):

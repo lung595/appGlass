@@ -32,9 +32,10 @@ import time
 
 from . import detect, inputs
 
-CACHE_VERSION = 3       # 2: the spawner class, more elevators, Categories=Game
+CACHE_VERSION = 4       # 2: the spawner class, more elevators, Categories=Game
                         # 3: IDEs, app and game launchers, game-category, a
                         #    binary not found yet ("missing", re-probed)
+                        # 4: an AppImage read for resources/app.asar (Electron)
 STORE_VERSION = 1
 ROUTE_VERSION = 1
 WAITING = "waiting for a check (injected route)"

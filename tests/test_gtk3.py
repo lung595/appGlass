@@ -388,6 +388,19 @@ class Gtk3(unittest.TestCase):
                                                                  mark=True)),
                          "[Desktop Entry]\nExec=foo\n")
 
+    def test_flatpak_launcher(self):
+        """a GTK3 flatpak: the theme folder and dank-colors.css read-only for that run only"""
+        t = ("[Desktop Entry]\nExec=/usr/bin/flatpak run --branch=stable --arch=x86_64 "
+             "--command=gsr com.dec05eba.gpu_screen_recorder\n")
+        got = fam.themed(t)
+        self.assertEqual(got, "[Desktop Entry]\nExec=env GTK_THEME=AppGlass /usr/bin/flatpak run "
+                              "%s --branch=stable --arch=x86_64 --command=gsr "
+                              "com.dec05eba.gpu_screen_recorder\n" % fam.FLATPAK_ARGS)
+        self.assertEqual(fam.themed(got), got)
+        self.assertEqual(fam.undo(None, "x.desktop", got), t)
+        self.assertIsNone(fam.accepts({"flatpak": {"installation": "system"}}))
+        self.assertIsNotNone(fam.accepts({"flatpak": {"installation": "user"}, "user_only": True}))
+
     def test_foreign_theme_protected(self):
         self.sb.write("themes/AppGlass/gtk-3.0/gtk.css", "/* mine */\n", base=self.sb.data)
         before = self.sb.tree_hash()

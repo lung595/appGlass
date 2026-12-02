@@ -63,7 +63,7 @@ FALLBACK_MODES = ("opaque", "value", "off")
 # Electron hook apps, Obsidian) and GTK3 (the WebKit shim apps: GTK sets it
 # from the window's CSS background; the shim clears it too, the rule is the
 # second guard). Below 1.0 niri blends them (docs/routes.md)
-BLEND_FAMILIES = ("feishin", "vscodium", "obsidian", "webkit", "lianli")
+BLEND_FAMILIES = ("feishin", "vscodium", "electron", "obsidian", "webkit", "lianli")
 BLEND_OPACITY = "0.999"
 
 

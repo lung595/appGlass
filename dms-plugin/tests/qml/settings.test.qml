@@ -480,7 +480,7 @@ Item {
                     // an app with no route to pick from: nothing forced is
                     // offered, the switch saves only the switch, the row says why
                     t.check("no routes listed", root.findAll(p, "route-md.example.Electron-", []).length, 0);
-                    t.check("no route list: the reason shows", root.find(p, "reason-md.example.Electron").text, "family feishin does not list this app");
+                    t.check("no route list: the reason shows", root.find(p, "reason-md.example.Electron").text, "Electron flatpak: the glass copy is for host apps (no route yet)");
                     root.saveMark = PluginService.saves.length;
                     t.tap(root.find(p, "appToggle-md.example.Electron"));
                     t.check("a forced app with no route list does not ask", root.shown("confirm-md.example.Electron"), false);

@@ -71,6 +71,7 @@ RPM_WAIT = 10 * 60     # a package transaction: how long a check waits for its e
 APP_MAX = 90           # one app at most: staging, the 50 s session, the apply
 STALE_RUN = 15 * 60    # an agv.* dir older than this is a killed run's
 WINDOW_WAIT = 10
+PREPARE_MAX = 360       # a family's verify_prepare (agl-copy unpacks in at most 300 s)
 LAUNCH_WAIT = 20
 OPEN_STEP = 2          # a queue run: how often it looks whether an app open on the desktop closed
                        # (shortcut: a close and reopen within it is missed; niri's event-stream if that bites)
@@ -240,13 +241,19 @@ def launcher_exec(app, rec, home):
     out = [w.replace(app.env.home, home) for w in words]
     # the program (after env and its VAR=value words): one installed under
     # the real HOME (~/.local/bin/herdr-app) is not copied to the throwaway
-    # one, and the mask keeps / as it is: it runs from where it is
+    # one, and the mask keeps / as it is: it runs from where it is. So does
+    # the program a wrapper starts (appglass-electron <key> ~/AppImages/X.AppImage)
     i = 0
     while i < len(words) and (words[i] in ("", "env") or "=" in words[i]):
         i += 1
-    if i < len(words) and out[i] != words[i] and not os.path.exists(out[i]) \
-            and os.path.isfile(words[i]):
-        out[i] = words[i]
+
+    def bare(w):
+        return w[1:-1] if len(w) > 1 and w[0] == w[-1] == '"' else w
+    for j in range(i, len(out)):
+        real = out[j].replace(home, app.env.home)     # the staged launcher is rehomed already
+        if real != out[j] and not os.path.exists(bare(out[j])) and os.path.isfile(bare(real)) \
+                and (j == i or os.access(bare(real), os.X_OK)):
+            out[j] = real
     return " ".join(out)
 
 
@@ -837,9 +844,31 @@ def run_harness(app, rec, level):
         if os.path.realpath(rt) == os.path.realpath(real or "/nonexistent"):
             raise Busy("refusing: the private runtime dir is the real one")
         clean = session_env(env, home, run, fp=rec.get("fp"))
+        # what the family hands its wrapper in the hidden session (the
+        # electron copies' store, on disk)
+        fam = app.families.get(route_of(app, rec).get("family") or "")
+        fenv = getattr(fam, "verify_env", None)
+        if fenv:
+            clean.update(fenv(env, rec) or {})
         for k in ("HOME", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME", "XDG_CACHE_HOME",
                   "TMPDIR"):
             os.makedirs(clean[k], exist_ok=True)
+        # what the family's wrapper does slowly at a first launch (the electron
+        # copy: an AppImage unpacks for seconds), run before the window wait
+        # starts, masked as the app is
+        prep = getattr(fam, "verify_prepare", None)
+        argv = prep(env, rec, home) if prep else None
+        if argv:
+            try:
+                r = subprocess.run((mask or []) + argv, env=clean, stdin=subprocess.DEVNULL,
+                                   stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
+                                   timeout=PREPARE_MAX)
+            except subprocess.TimeoutExpired:
+                return {"result": "unverifiable",
+                        "reason": "preparing the app took more than %d s" % PREPARE_MAX}
+            if r.returncode != 0:
+                return {"result": "unverifiable", "reason": "preparing the app failed: %s" % (
+                    r.stderr.decode("utf-8", "replace").strip()[-200:] or r.returncode)}
         shot = os.path.join(run, "window.png")
         p = subprocess.Popen((mask or []) + ["dbus-run-session", "--", harness_script(), run,
                                              window_rx(rec), shot, str(WINDOW_WAIT)],

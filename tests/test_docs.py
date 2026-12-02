@@ -570,8 +570,8 @@ class DefaultOn(unittest.TestCase):
     def test_no_doc_or_docstring_says_opt_in(self):
         import importlib
         rx = re.compile(r"opt-in|off until", re.I)
-        for name in ("artcraft", "feishin", "jellyfin", "lianli", "localsend", "vencord", "vscodium",
-                     "webkit"):
+        for name in ("artcraft", "electron", "feishin", "jellyfin", "lianli", "localsend", "vencord",
+                     "vectorcraft", "vscodium", "webkit"):
             m = importlib.import_module("appglass.families." + name)
             self.assertNotRegex(m.__doc__ or "", rx, name)
         for row in json.loads(doc("apps.json"))["apps"]:
@@ -893,7 +893,7 @@ class BlendRules(unittest.TestCase):
         # the 0.999 rule is the one shipped
         self.assertRegex(f, r"appglass\.kdl[^\n]*opacity 0\.999[^\n]*Feishin and VSCodium")
         self.assertNotRegex(f, r"TODO\(engine\)[^\n]*opaque")
-        self.assertEqual(niri.BLEND_FAMILIES, ("feishin", "vscodium", "obsidian", "webkit", "lianli"))
+        self.assertEqual(niri.BLEND_FAMILIES, ("feishin", "vscodium", "electron", "obsidian", "webkit", "lianli"))
 
     def test_every_blended_family_says_why(self):
         """Each family niri blends at 0.999 says so in its routes.md section
@@ -981,6 +981,7 @@ class HiddenCheckNeeds(unittest.TestCase):
     # each Forced-route wrapper that runs jq, and the app the row names for it
     JQ_WRAPPERS = {("electron-hook", "appglass-feishin"): "Feishin",
                    ("electron-hook", "appglass-vscodium"): "VSCodium",
+                   ("electron-loader", "appglass-electron"): "Electron",
                    ("webkit-shim", "appglass-lianli"): "Lian Li",
                    ("webkit-shim", "appglass-webkit"): "WebKitGTK",
                    ("ck-shim", "appglass-localsend"): "LocalSend",
@@ -1235,7 +1236,7 @@ class FallbackOrOpaque(unittest.TestCase):
         "Java": {"key": "j", "names": ["j"], "toolkit": "java"},
         "Tk": {"key": "t", "names": ["t"], "toolkit": "tk"},
         "X11 apps of other toolkits": {"key": "x", "names": ["x"], "toolkit": "x11"},
-        "Electron apps with no hook": {"key": "e", "names": ["e"], "toolkit": "electron"},
+        "Electron flatpaks": {"key": "e", "names": ["e"], "toolkit": "electron", "flatpak": True},
     }
     OPAQUE = {
         "Games": {"key": "g", "names": ["g"], "toolkit": "game"},

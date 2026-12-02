@@ -18,7 +18,8 @@ appglass now also glasses Discord (through Vencord) and Feishin and VSCodium (th
 | Vesktop / Vencord desktop / Equibop | Documented (source read, not installed) | partial, unverified | "Transparent window" setting plus alpha in a theme CSS | `opacity 1.0` for `^vesktop$` (unverified app-id) |
 | VSCodium 1.143 (flatpak `com.vscodium.codium`) | Tested headless on an isolated install ([apps.md](apps.md)) | yes (on by default, live after its check) | electron hook: the wrapper `appglass-vscodium` starts it with a local Node inspector, `agl-inject.py` loads `agl-hook.js`, which clears the window background and injects `vscode-glass.css`; a marked block in settings.json for the canvas colours | `opacity 1.0` for `^com\.vscodium\.codium$` |
 | VS Code (Microsoft build) | Documented (not installed) | no | None out of the box; the same CSS fits, but the hook is only wired for VSCodium | None (fallback) |
-| Element / Signal / Slack / Spotify | Documented (not installed) | no | None. No transparency option and no supported user CSS | None (fallback) |
+| Signal 8.x (AppImage) | Tested in the hidden session ([routes.md](routes.md#any-electron-app-generic-electron-loader)) | yes (on by default, live after its check) | electron loader: a user-owned copy of the app whose `app.asar` is a loader that installs `agl-hook.js` (its fuses refuse `NODE_OPTIONS` and `--inspect`) | `opacity 0.999` blend block |
+| Element / Slack / Spotify | Documented (not installed) | no | None. No transparency option and no supported user CSS. A host AppImage or directory install now gets the generic loader route (untested on these) | None (fallback) |
 
 Do **not** add `opacity 1.0` for a fallback app. It would make the window fully opaque, because the app paints alpha 255 itself.
 
