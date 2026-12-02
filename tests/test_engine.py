@@ -1132,7 +1132,8 @@ class Heal(unittest.TestCase):
         self.result("fail", "the window is opaque (no glass)")
         self.sb.write("no-windows.json", json.dumps(
             [{"id": 3, "app_id": "org.localsend.localsend_app", "pid": 777}]), base=self.sb.root)
-        out = self.run_ok("verify", "--queue")
+        # a budget with no time to wait: still open at the end of the run
+        out = self.run_ok("verify", "--queue", env={"APPGLASS_VERIFY_BUDGET": "1"})
         self.assertIn("unverifiable", out)
         self.assertIn("open on the desktop", out)
         self.assertEqual(self.harness_calls(), [])
@@ -1147,6 +1148,31 @@ class Heal(unittest.TestCase):
         self.sb.write("no-windows.json", "[]", base=self.sb.root)
         self.result("pass", "background 204 (want 204)")
         self.run_ok("verify", "--queue")
+        self.assertEqual(self.state()["state"], "glass")
+
+    def test_a_queue_run_waits_for_an_open_app_to_close(self):
+        """An app that updates itself while it runs (the ArtCraft launcher)
+        is open when its check is queued: the queue run waits for its window
+        to close and checks it then, in the same run."""
+        import threading
+        self.run_ok("apply")
+        self.result("pass", "background 204 (want 204)")
+        wf = self.sb.write("no-windows.json", json.dumps(
+            [{"id": 3, "app_id": "org.localsend.localsend_app", "pid": 777}]), base=self.sb.root)
+
+        def close():                    # whole, never a half-written file
+            os.replace(self.sb.write("closed.json", "[]", base=self.sb.root), wf)
+        closer = threading.Timer(0.5, close)
+        closer.start()
+        try:
+            out = self.run_ok("verify", "--queue", env={
+                "APPGLASS_VERIFY_BUDGET": "120", "APPGLASS_VERIFY_OPEN_STEP": "0.05"})
+        finally:
+            closer.cancel()
+        self.assertEqual(self.sb.read(wf), "[]")
+        self.assertNotIn("open on the desktop", out)
+        self.assertEqual(len(self.harness_calls()), 1)
+        self.assertNotIn(LS, self.store()["queue"])
         self.assertEqual(self.state()["state"], "glass")
 
     def launch_check(self, windows):

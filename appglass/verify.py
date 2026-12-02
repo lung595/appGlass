@@ -22,7 +22,11 @@ verify <key> | --queue
     Not run while a game window is open (exit 75: try later), nor on a
     battery under 20 %. An app is not checked during a package transaction
     (rpm's lock held): it waits up to RPM_WAIT for its end, else exit 75
-    with the rest queued. In a sandbox only the stand-in named by
+    with the rest queued. An app with a window open on the desktop is not
+    checked (a single-instance app would take the hidden launch): a queue
+    run checks the rest first, then waits for it to close (a look every
+    OPEN_STEP s) and checks it, within BUDGET; still open, it stays queued.
+    In a sandbox only the stand-in named by
     $APPGLASS_VERIFY_HARNESS runs (it prints the result as JSON).
     A run checks what fits BUDGET seconds ($APPGLASS_VERIFY_BUDGET), runs
     the hook apply after each result and leaves the rest queued for the next
@@ -68,6 +72,7 @@ APP_MAX = 90           # one app at most: staging, the 50 s session, the apply
 STALE_RUN = 15 * 60    # an agv.* dir older than this is a killed run's
 WINDOW_WAIT = 10
 LAUNCH_WAIT = 20
+OPEN_STEP = 10         # a queue run: how often it looks whether an app open on the desktop closed
 TOL = 0.05
 # a window more than this share bare (alpha 0: the blur with no colour at
 # all) has holes, not glass: native chrome around one glassed WebView. The
@@ -1145,7 +1150,7 @@ def verify_one(app, key):
     seen = open_on_desktop(app, rec)
     if seen:
         # not judged, not recorded: it stays queued and keeps its state
-        return {"result": "unverifiable",
+        return {"result": "unverifiable", "open": seen,
                 "reason": "a window of it is open on the desktop (%s): a single-instance app "
                           "would hand the hidden launch to it; checked once it is closed" % seen}
     res = run_harness(app, rec, app.levels.content)
@@ -1163,6 +1168,16 @@ def open_on_desktop(app, rec):
         if re.search(rx, w["app_id"]):
             return w["app_id"]
     return None
+
+
+def wait_closed(app, key, deadline):
+    """A queue run: wait until no window of the app is open on the desktop,
+    a look every OPEN_STEP s, until deadline (an app that updates itself
+    while it runs is always open when its check is queued)."""
+    step = float(app.env.environ.get("APPGLASS_VERIFY_OPEN_STEP") or OPEN_STEP)
+    rec = engine.record_for(app, key)
+    while rec and open_on_desktop(app, rec) and time.monotonic() + step <= deadline:
+        time.sleep(step)
 
 
 def cmd_verify(app, key=None, queue=False):
@@ -1211,20 +1226,41 @@ def _verify_keys(app, key, queue):
         budget = float(app.env.environ.get("APPGLASS_VERIFY_BUDGET") or BUDGET)
     except ValueError:
         budget = BUDGET
-    t0 = time.monotonic()
+    deadline = time.monotonic() + budget - min(APP_MAX, budget)   # the last check starts by then
+    later = []          # a queue run: apps open on the desktop, checked once closed
     for i, k in enumerate(keys):
-        if i and time.monotonic() - t0 + min(APP_MAX, budget) > budget:
+        if i and time.monotonic() > deadline:
             app.info("verify: time budget used: %d left queued for the next run"
                      % (len(keys) - i))
             break
         if not wait_rpm(app.env):
             app.info("verify: a package transaction still runs: %d left queued for the next run"
-                     % (len(keys) - i))
+                     % (len(keys) - i + len(later)))
             return EX_TEMPFAIL
         res = verify_one(app, k)
-        kept = "; the %s stored for this version is kept" % res["kept"] if res.get("kept") else ""
-        app.info("verify: %s: %s (%s)%s" % (k, res.get("result"), res.get("reason", ""), kept))
+        if queue and res.get("open"):
+            later.append(k)
+            continue
+        _say(app, k, res)
+    # after the rest, the run waits for each to close until its deadline;
+    # still open then, it stays queued for the next run
+    for i, k in enumerate(later):
+        wait_closed(app, k, deadline)
+        why = game_running(app) or ("on battery under 20 %" if on_low_battery(app.env) else None)
+        if why:
+            app.info("verify: %s: %d left queued for the next run" % (why, len(later) - i))
+            return EX_TEMPFAIL
+        if not wait_rpm(app.env):
+            app.info("verify: a package transaction still runs: %d left queued for the next run"
+                     % (len(later) - i))
+            return EX_TEMPFAIL
+        _say(app, k, verify_one(app, k))
     return 0
+
+
+def _say(app, k, res):
+    kept = "; the %s stored for this version is kept" % res["kept"] if res.get("kept") else ""
+    app.info("verify: %s: %s (%s)%s" % (k, res.get("result"), res.get("reason", ""), kept))
 
 
 # ---------------------------------------------------------------- launches

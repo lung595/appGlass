@@ -4,6 +4,12 @@ All notable changes to appGlass are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 The project uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+
+- An app that updates itself while it runs (the ArtCraft launcher) no longer stays opaque until the next day. Its check was queued while its window was open, so it was skipped, and nothing ran it again when the window closed. The queued run now checks the other apps first, then waits for the window to close and checks the app. If the window is still open when the run's 25 minutes are up, the app stays queued.
+
 ## [0.1.5] - 2026-12-01
 
 ### Fixed
