@@ -72,7 +72,8 @@ APP_MAX = 90           # one app at most: staging, the 50 s session, the apply
 STALE_RUN = 15 * 60    # an agv.* dir older than this is a killed run's
 WINDOW_WAIT = 10
 LAUNCH_WAIT = 20
-OPEN_STEP = 10         # a queue run: how often it looks whether an app open on the desktop closed
+OPEN_STEP = 2          # a queue run: how often it looks whether an app open on the desktop closed
+                       # (shortcut: a close and reopen within it is missed; niri's event-stream if that bites)
 TOL = 0.05
 # a window more than this share bare (alpha 0: the blur with no colour at
 # all) has holes, not glass: native chrome around one glassed WebView. The
