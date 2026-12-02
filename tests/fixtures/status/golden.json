@@ -1119,6 +1119,7 @@
       "what": "the fade daemon wrapper (retired: the fade is gone)"
     }
   ],
+  "hook": false,
   "levels": {
     "bar": 0.65,
     "content": 0.6

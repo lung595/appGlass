@@ -2825,7 +2825,7 @@ def hand_files(app):
 
 
 def status_doc(app):
-    from . import adapters, engine
+    from . import adapters, engine, hook
     st, lv = app.state, app.levels
     fams, renders = {}, {}
     for name in sorted(app.families):
@@ -2878,6 +2878,9 @@ def status_doc(app):
         "summary": dict(sorted(counts.items())),
         "hand_files": hands,
         "adapters": [a.as_dict() for a in adapters.CATALOGUE],
+        # hook install ran on this machine (the plugin's seeded flag can come
+        # from another one, with a copied or restored DMS config)
+        "hook": hook.installed(app),
     }
 
 

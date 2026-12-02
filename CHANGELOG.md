@@ -4,6 +4,12 @@ All notable changes to appGlass are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 The project uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+
+- A DMS config copied from another machine, or restored with `dms backup restore`, now gets the theme hook and the user units. The plugin's settings said it was set up, so its start skipped `appglass hook install`, and the glass no longer followed DMS theme changes. The plugin now asks `appglass status` whether the hook is installed on this machine, and installs it once after the start sync when it is not.
+
 ## [0.1.6] - 2026-12-02
 
 ### Fixed

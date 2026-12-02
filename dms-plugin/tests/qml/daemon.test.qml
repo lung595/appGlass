@@ -103,7 +103,10 @@ Item {
 
     Component.onCompleted: {
         root.defaults = JSON.parse(t.readFile("contract/defaults.json"));
-        root.statusText = t.readFile("contract/status.json");
+        // a machine where hook install ran (the fixture world never ran it)
+        const status = JSON.parse(t.readFile("contract/status.json"));
+        status.hook = true;
+        root.statusText = JSON.stringify(status);
         t.steps([
             {
                 // --- first start: the plugin data is seeded from `appglass get`
@@ -605,6 +608,58 @@ Item {
                     Proc.flush();
                     t.check("a later sync runs no hook step", Proc.commandsFor(Logic.HOOK_ID).length, 1);
                     Proc.flush();
+                    root.drop();
+                }
+            },
+            {
+                "run": () => {
+                    // --- seeded data from another machine (a copied or
+                    // restored DMS config): this one has no hook yet. The
+                    // status after the start sync says so: hook install, once
+                    root.fresh(true);
+                    const bare = JSON.parse(root.statusText);
+                    bare.hook = false;
+                    Proc.setResult(Logic.STATUS_ID, JSON.stringify(bare), 0);
+                    t.check("the start sync first", Proc.pendingIds(), [Logic.SYNC_ID]);
+                    Proc.flush();
+                    t.check("then the status", Proc.pendingIds(), [Logic.STATUS_ID]);
+                    Proc.flush();
+                    t.check("no hook here: hook install", [Proc.pendingIds(), root.vars().action], [[Logic.HOOK_ID], "setup"]);
+                    Proc.flush();
+                    t.check("then the status again", [Proc.pendingIds(), root.vars().action], [[Logic.STATUS_ID], ""]);
+                    Proc.flush();
+                    root.d.body.requestSync("test", 0);
+                    Proc.flush();
+                    Proc.flush();
+                    t.check("only once a load", Proc.commandsFor(Logic.HOOK_ID), [Logic.hookInstallArgv(root.bin)]);
+                    root.drop();
+                }
+            },
+            {
+                "run": () => {
+                    // --- the same, but the start sync failed (appglass
+                    // refused to write): no hook install beside the error
+                    root.fresh(true);
+                    const bare = JSON.parse(root.statusText);
+                    bare.hook = false;
+                    Proc.setResult(Logic.STATUS_ID, JSON.stringify(bare), 0);
+                    Proc.setResult(Logic.SYNC_ID, "appglass: state.json is missing\n", 1);
+                    Proc.flush();
+                    Proc.flush();
+                    t.check("a failed start sync: no hook install", Proc.commandsFor(Logic.HOOK_ID), []);
+                    root.drop();
+                }
+            },
+            {
+                "run": () => {
+                    // --- an older CLI (no hook key): nothing owed is guessed
+                    root.fresh(true);
+                    const old = JSON.parse(root.statusText);
+                    delete old.hook;
+                    Proc.setResult(Logic.STATUS_ID, JSON.stringify(old), 0);
+                    Proc.flush();
+                    Proc.flush();
+                    t.check("an older CLI: no hook install", Proc.commandsFor(Logic.HOOK_ID), []);
                     root.drop();
                 }
             },

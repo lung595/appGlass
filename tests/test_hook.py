@@ -71,6 +71,16 @@ class Hook(unittest.TestCase):
         self.assertEqual(run("remove")[0], 0)
         self.assertFalse(any(os.path.lexists(u) for u in units))
 
+    def test_status_says_whether_the_hook_is_installed(self):
+        # the plugin reads it on a seeded start (its data copied from
+        # another machine): hook install is owed when this says false
+        hooked = lambda: json.loads(self.sb.run("status", "--json")[1])["hook"]
+        self.assertIs(hooked(), False)
+        self.assertEqual(self.sb.run("hook", "install")[0], 0)
+        self.assertIs(hooked(), True)
+        self.assertEqual(self.sb.run("hook", "remove")[0], 0)
+        self.assertIs(hooked(), False)
+
     def test_existing_config_appended_and_restored(self):
         self.sb.seed("matugen/config.toml", "matugen/config.toml")
         before = self.sb.tree_hash()

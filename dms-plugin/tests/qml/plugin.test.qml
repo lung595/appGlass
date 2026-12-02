@@ -135,6 +135,8 @@ Item {
         // that cannot work, so it offers one): a world where a forced
         // adapter lists the Vencord family too
         doc.apps.find(a => a.key === "discord").routes = ["electron-vencord", "electron-hook"];
+        // a machine where hook install ran (the fixture world never ran it)
+        doc.hook = true;
         root.statusText = JSON.stringify(doc);
         t.steps([
             {

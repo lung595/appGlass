@@ -53,6 +53,12 @@ PluginComponent {
     // the sync asked is the start sync (appglass sync --no-switch: the
     // stored data counts as no switch); any other request clears it
     property bool startSync: false
+    // A seeded start: the plugin data may come from another machine (a
+    // copied or restored DMS config) while the hook and the units live in
+    // this machine's appglass state. Once a start sync worked, the next
+    // status says whether hook install is owed here (hookCheck)
+    property bool seededStart: false
+    property bool hookCheck: false
     property bool settingsWriteFailed: false
     property string lastSettingsText: ""
     // Re-apply asked: a toast when that sync ends
@@ -233,10 +239,14 @@ PluginComponent {
             return;
         }
         root.publish(syncingVar, false);
-        if (exitCode === 0 && root.service.loadPluginData(Logic.PLUGIN_ID, "hookAgain", false) === true)
+        const owed = exitCode === 0 && root.seededStart;
+        root.seededStart = false;
+        if (exitCode === 0 && root.service.loadPluginData(Logic.PLUGIN_ID, "hookAgain", false) === true) {
             root.installHook();
-        else
+        } else {
+            root.hookCheck = owed;
             root.refreshStatus();
+        }
     }
 
     // Set up again, once the stored settings are saved and applied (a unit
@@ -246,6 +256,7 @@ PluginComponent {
     // meanwhile tries again after its start sync). It holds the action
     // slot: no Uninstall runs beside it.
     function installHook() {
+        root.hookCheck = false;
         root.publish(actionVar, "setup");
         Proc.runCommand(Logic.HOOK_ID, Logic.hookInstallArgv(root.bin), (out, code) => {
             root.publish(actionVar, "");
@@ -279,9 +290,15 @@ PluginComponent {
                 root.refreshStatus();
             }
             const doc = code === 0 ? Logic.parseStatus(out) : null;
-            if (doc)
+            if (doc) {
                 root.publish(statusVar, doc);
-            else if (code !== 0)
+                if (root.hookCheck) {
+                    root.hookCheck = false;
+                    // false only from a CLI that says it (an older one: undefined)
+                    if (doc.hook === false && !root.uninstalled && !root.sweeping && !actionVar.value)
+                        root.installHook();
+                }
+            } else if (code !== 0)
                 root.publish(lastErrorVar, "status: " + Logic.errorText(out, code));
             else
                 root.publish(lastErrorVar, "status: unreadable answer");
@@ -631,6 +648,7 @@ PluginComponent {
         }
         if (seeded) {
             root.ready = true;
+            root.seededStart = true;
             root.requestSync("start", 0);
         } else {
             // first start (a registry install too): after the first sync,
