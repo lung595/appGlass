@@ -32,6 +32,7 @@ var ACTION_TIMEOUT_MS = 180000;
 var ACTION_IDS = {
     "learn": "appGlass.learn",
     "adopt": "appGlass.adopt",
+    "deps": "appGlass.deps",
     "uninstall": "appGlass.uninstall"
 };
 // The second step of the uninstall (unlinkArgv)
@@ -208,6 +209,12 @@ function adoptArgv(bin) {
     return cliArgv(bin, ["adopt"]);
 }
 
+// Install the build tools the shims miss (pkexec and the package manager),
+// then the checks that waited for them run
+function depsArgv(bin) {
+    return cliArgv(bin, ["deps", "--install"]);
+}
+
 // Uninstall, step one: every file appglass touched restored, the hook and
 // units out
 function uninstallArgv(bin) {
@@ -238,6 +245,8 @@ function actionArgv(name, bin) {
         return learnArgv(bin);
     if (name === "adopt")
         return adoptArgv(bin);
+    if (name === "deps")
+        return depsArgv(bin);
     if (name === "uninstall")
         return uninstallArgv(bin);
     return null;

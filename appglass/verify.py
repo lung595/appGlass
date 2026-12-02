@@ -62,7 +62,7 @@ import subprocess
 import tempfile
 import time
 
-from . import engine
+from . import engine, shims
 
 EX_TEMPFAIL = 75
 BUDGET = 25 * 60       # seconds of checks per run, the rest stays queued
@@ -270,6 +270,8 @@ def candidate(app, owner, key=None):
     ctx.candidate = key
     try:
         fam.apply(ctx)
+    except shims.MissingTools:
+        raise           # no shim: the check would judge the plain app
     except Exception:
         return {}
     return {p: (op.data, op.mode) for p, op in ctx.ops.items()
@@ -822,6 +824,8 @@ def run_harness(app, rec, level):
             home = stage(app, rec, run)
         except Unstageable as e:
             return {"result": "unverifiable", "reason": str(e)}
+        except shims.MissingTools as e:
+            return {"result": "unverifiable", "reason": str(e), "needs": e.needs}
         lv = staged_level(home)
         if abs(lv - level) > 0.005:
             return {"result": "unverifiable",
@@ -1131,7 +1135,9 @@ def record(a, key, rec, route, res):
     else:
         st = engine.store(a)
         prev = st.get(key).get("verify") or {}
-        if prev.get("fp") == rec.get("fp") and prev.get("result") in ("pass", "fail"):
+        needs = res.get("needs") if isinstance(res.get("needs"), list) else None
+        if prev.get("fp") == rec.get("fp") and prev.get("result") in ("pass", "fail") and \
+                not (needs and prev.get("result") == "fail"):
             # unverifiable is never a fail (engine.md): a check that could
             # not judge (a timeout, no window) keeps the verdict stored for
             # this fingerprint and changes nothing else
@@ -1145,6 +1151,12 @@ def record(a, key, rec, route, res):
                                  "at": time.strftime("%Y-%m-%d %H:%M")}
         if seen:
             st.app(key)["verify"]["app_id"] = seen
+        if needs:
+            # the shim could not be built: a fail an older check gave the
+            # plain app is no verdict (refresh checks it again once it can)
+            st.app(key)["verify"]["needs"] = needs
+            if ((st.get(key).get("plain") or {}).get("reason") or "").startswith("check failed"):
+                st.clear_plain(key)
         st.dequeue(key)
         if route.get("injected") and engine.explicit_on(a, route.get("family"), key):
             # the user's own on stays on (S4): say the check could not run

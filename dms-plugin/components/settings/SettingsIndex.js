@@ -110,6 +110,13 @@ var ENTRIES = [
         "keywords": ["adopt", "conflict", "hand", "made", "files", "backup"]
     },
     {
+        "id": "depsButton",
+        "category": "advanced",
+        "label": "Install build tools",
+        "help": "Some apps wait for a compiler or Qt headers to build their glass. Installs them with your package manager (asks for your password), then checks those apps",
+        "keywords": ["install", "build", "tools", "compiler", "gcc", "qt", "packages", "missing", "deps"]
+    },
+    {
         "id": "reportButton",
         "category": "advanced",
         "label": "Copy report",

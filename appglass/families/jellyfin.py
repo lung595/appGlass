@@ -2,7 +2,9 @@
 Qt Quick + QtWebEngine + mpv).
 
 A forced adapter (on by default, live once its hidden check passes;
-apps.jellyfin.enabled=false switches it off). libjfglass.so (LD_PRELOAD in the main process only, built from
+apps.jellyfin.enabled=false switches it off). libjfglass.so (LD_PRELOAD in the
+main process only: the release's prebuilt one, built in the runtime's own SDK
+and pinned in shims/qtquick-shim/prebuilt.json, else built from
 shims/qtquick-shim with the host Qt 6) gives the Qt Quick window an alpha
 channel, clears the window and web view backgrounds, shows the mpv layer only
 while a video plays (videos and text stay 1.0) and injects the CSS named by
@@ -58,13 +60,31 @@ def _steps(tc, d):
              "jfglass.cpp"] + shims.pkg_flags(tc, *MODULES) + ["-ldl"]]
 
 
+def _shim(ctx, runtime):
+    """libjfglass.so: the prebuilt one pinned for this runtime (built in its
+    own SDK, so no host compiler or Qt is needed), else a local build."""
+    dest = shims.lib_dir(ctx.env, APP, "libjfglass.so")
+    src = {"jfglass.cpp": shims.source(ADAPTER, "jfglass.cpp")}
+    pin = shims.prebuilt_pin(ADAPTER, runtime, src)
+    why = None
+    if pin:
+        try:
+            return shims.prebuilt(ctx, dest, pin)
+        except shims.Unavailable as ex:
+            why = str(ex)
+    try:
+        return shims.build(ctx, ADAPTER, dest, src, _steps, ("cxx", "moc", "pkgconfig"),
+                           qt=MODULES, extra=["runtime " + runtime], mode=0o644)
+    except shims.MissingTools as ex:
+        if why:
+            ex.args = ("%s; the prebuilt one: %s" % (ex, why),)
+        raise
+
+
 def apply(ctx):
     env = ctx.env
     info = detect.flatpak_app(env, FLATPAK) or {}
-    paths = [shims.build(ctx, ADAPTER, shims.lib_dir(env, APP, "libjfglass.so"),
-                         {"jfglass.cpp": shims.source(ADAPTER, "jfglass.cpp")}, _steps,
-                         ("cxx", "moc", "pkgconfig"), qt=MODULES,
-                         extra=["runtime " + info.get("runtime", "?")], mode=0o644)]
+    paths = [_shim(ctx, info.get("runtime", "?"))]
     paths += shims.copy(ctx, ADAPTER, APP, ("jfglass.cpp", TMPL))
     paths.append(ctx.write_owned(shims.lib_dir(env, APP, "gen-css.sh"),
                                  shims.script(env, ADAPTER, "gen-css.sh"), mode=0o755))

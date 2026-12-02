@@ -23,7 +23,7 @@ Requirements:
 - niri and DMS;
 - Python 3.11 or newer;
 - for the hidden check of the Forced and Mod routes: `gamescope`, `niri`, `dbus-run-session` and `ffmpeg`, plus `bwrap` (with user namespaces) for every hidden check, host and flatpak apps alike (without them no Forced or Mod app is checked, and those routes stay plain unless you switch them on); `jq` for the glass launchers of the Forced routes (Feishin, VSCodium, the other Electron apps such as Signal, Lian Li and the other WebKitGTK apps, LocalSend, ArtCraft, Jellyfin), and with the Vencord installer CLI at `~/.local/share/appglass/VencordInstallerCli-linux` to put Vencord back after a Discord update (the full list: the README Requirements);
-- `gcc` for the C shims, and `g++` with the Qt 6 headers for VLC (its style plugin is built from source and is on by default) and the Qt shims; Jellyfin needs host Qt 6.11 or newer (see [routes.md](routes.md)).
+- `gcc` for the C shims, and `g++` with the Qt 6 headers for VLC (its style plugin is built from source and is on by default) and the Qt shims. When one is missing, Settings > Advanced > Install build tools (or `appglass deps --install`) installs it with your package manager. Jellyfin needs none of them: its shim comes prebuilt from the release (built here, with host Qt 6.11 or newer, only when that download fails; see [routes.md](routes.md#jellyfin-qt-quick-shim)).
 
 ```sh
 git clone https://github.com/lung595/appGlass ~/.local/share/appglass

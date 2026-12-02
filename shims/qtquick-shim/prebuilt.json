@@ -1,0 +1,9 @@
+{
+ "org.kde.Platform/x86_64/6.11": {
+  "file": "libjfglass-kde6.11-x86_64.so",
+  "sdk": "org.kde.Sdk//6.11 adaeaaee6a28c26b393d6484e1a6331c85a3fb1869804e3d6eb2db5a42fb976f",
+  "sha256": "b80500122d00f02353b454ca99b5eae9143ef83154c4c3df0942db7953e9dc9d",
+  "source": "d97ab3eb34c47b369551ac6c6bbb4020f9bacac533fcb8313e8ad39133afdab6",
+  "tag": "v0.1.8"
+ }
+}

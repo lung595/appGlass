@@ -47,6 +47,8 @@ PluginSettings {
     property var savedLevels: null
     readonly property bool ownLevels: Logic.ownLevels(root.savedLevels)
     readonly property var rows: Logic.appRows(root.status, root.savedApps, root.glassOn)
+    // the build tools the shims miss ({missing, packages, install, waiting})
+    readonly property var needs: root.status && root.status.needs && Array.isArray(root.status.needs.missing) ? root.status.needs : ({ "missing": [], "packages": [], "install": null, "waiting": [] })
     readonly property var conflicts: root.status && Array.isArray(root.status.hand_files) ? root.status.hand_files.filter(h => h && h.status === "conflict").map(h => String(h.path)) : []
 
     // Below this width the rail keeps its icons only

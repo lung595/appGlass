@@ -188,9 +188,10 @@ TODO(engine): a `NODE_OPTIONS=--require` route needs no port and ranks first whe
 
 ## Jellyfin (Qt Quick shim)
 
-- **Writes:** `libjfglass.so` built with the host Qt 6 in `~/.local/lib/appglass/jellyfin/`, the CSS, the wrapper and a launcher override. The shim is preloaded into the main process only. It gives the window an alpha channel, clears the web view background and shows the video layer only while a video plays.
+- **Writes:** `libjfglass.so` in `~/.local/lib/appglass/jellyfin/`, the CSS, the wrapper and a launcher override. The shim is preloaded into the main process only. It gives the window an alpha channel, clears the web view background and shows the video layer only while a video plays.
 - **Measured:** in an isolated session at 0.80, the home page background 204 and text 255; a playing, paused or OSD video stays 255, popups 255.
-- **Needs:** `g++` and host Qt 6.11 or newer (the shim is built with the host Qt and loaded into the flatpak). A runtime update rebuilds the shim.
+- **Needs:** nothing to build. The shim comes from the release: the release CI builds it from `shims/qtquick-shim/jfglass.cpp` in the flatpak SDK of Jellyfin's runtime (`org.kde.Sdk//6.11`, the commit pinned in `shims/qtquick-shim/prebuilt.json`), and that file pins its sha256 for that source. appglass downloads it once (cached in `~/.cache/appglass/prebuilt/`) and checks the sha256 before it writes it. When the download fails, or for a runtime with no pin, it is built here with `g++` and host Qt 6.11 or newer, as before; a runtime update rebuilds it then.
+- **Backdrops:** the item backdrop art (Jellyfin's Display > Backdrops) is hidden: it covers the whole window opaque.
 - **Default:** on, live once its hidden check passes. Switch it off in Settings > Apps.
 - **Undo:** `appglass remove --only jellyfin`.
 

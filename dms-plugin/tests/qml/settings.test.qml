@@ -687,6 +687,50 @@ Item {
                     t.check("the remove error shows", [root.shown("uninstallErrorInfo"), root.find(p, "uninstallErrorInfo").text.indexOf("boom") >= 0], [true, true]);
                     t.check("glass on: no set up again", root.shown("reinstallButton"), false);
                     t.check("the header as before", root.find(p, "headerStatus").text, "Glass on, 7 apps on glass");
+                    t.check("no build tool missing: no install row", [root.shown("depsButton"), root.shown("depsWaiting")], [false, false]);
+                    // --- a shim waits for build tools: the install button
+                    const st = JSON.parse(JSON.stringify(root.status));
+                    st.needs = {
+                        "missing": ["cxx", "moc"],
+                        "packages": ["gcc-c++", "qt6-qtbase-devel"],
+                        "install": ["pkexec", "dnf", "install", "-y", "gcc-c++", "qt6-qtbase-devel"],
+                        "waiting": ["org.jellyfin.JellyfinDesktop"]
+                    };
+                    root.fresh(true, {
+                        "status": st,
+                        "lastError": "",
+                        "syncing": false,
+                        "action": ""
+                    });
+                }
+            },
+            {
+                "run": () => {
+                    const p = root.page;
+                    t.press(root.find(p, "rail-advanced"));
+                    t.check("tools missing: the install row", [root.shown("depsButton"), root.find(p, "depsButton").text, root.find(p, "depsWaiting").text], [true, "Install gcc-c++, qt6-qtbase-devel", "Waiting for them: org.jellyfin.JellyfinDesktop"]);
+                    t.press(root.find(p, "depsButton"));
+                    t.check("install asks the daemon", root.daemon.calls, [["action", "deps"]]);
+                    const st = JSON.parse(JSON.stringify(root.status));
+                    st.needs = {
+                        "missing": ["cxx"],
+                        "packages": [],
+                        "install": null,
+                        "waiting": ["qtstyle"]
+                    };
+                    root.fresh(true, {
+                        "status": st,
+                        "lastError": "",
+                        "syncing": false,
+                        "action": ""
+                    });
+                }
+            },
+            {
+                "run": () => {
+                    const p = root.page;
+                    t.press(root.find(p, "rail-advanced"));
+                    t.check("no package manager: no button, the list", [root.shown("depsButton"), root.shown("depsWaiting"), root.find(p, "depsWaiting").text.indexOf("install cxx by hand") > 0], [false, true, true]);
                 }
             }
         ]);

@@ -400,8 +400,9 @@ PluginComponent {
             }
             return true;
         }
-        // adopt moves files and records them: a kill half way would cut it
-        const timeout = name === "adopt" ? Proc.noTimeout : Logic.ACTION_TIMEOUT_MS;
+        // adopt moves files and records them, deps waits for a password and
+        // the package manager: a kill half way would cut them
+        const timeout = name === "adopt" || name === "deps" ? Proc.noTimeout : Logic.ACTION_TIMEOUT_MS;
         Proc.runCommand(Logic.ACTION_IDS[name], argv, (out, code) => root.actionDone(name, out, code), 0, timeout, root);
         return true;
     }

@@ -2465,10 +2465,12 @@ def cmd_apply(app, only=None, dry_run=False, from_hook=False):
             raise
         except Conflict as ex:
             app.warn("%s: skipped: %s" % (name, ex))
+            _note_needs(app, name, getattr(ex, "needs", None), dry_run)
             continue
         except Exception as ex:
             app.error("%s: %s: %s" % (name, type(ex).__name__, ex))
             continue
+        _note_needs(app, name, None, dry_run)
         if dry_run:
             planned.extend(ids)
         gone = [p for p in changed if p in ctx.ops and ctx.ops[p].kind == "retire"]
@@ -2663,6 +2665,75 @@ def _shown_files(o):
     retired (deleted, only remove puts them back)."""
     return sorted(f for f, r in (o or {}).get("files", {}).items()
                   if not (isinstance(r, dict) and r.get("retired")))
+
+
+def _note_needs(app, name, needs, dry_run):
+    """The build needs a family missed in its apply (shims.MissingTools),
+    kept for `appglass deps` and the plugin; none once it applies."""
+    from . import engine
+    if dry_run:
+        return
+    st = engine.store(app)
+    st.set_needs(name, needs)
+    st.save()
+
+
+def build_needs(app):
+    """What the shims that could not be built need (shims.MissingTools):
+    the needs still missing here, their packages and the install argv
+    (None: no known package manager), the families and apps waiting."""
+    from . import engine, shims
+    st = engine.store(app)
+    want, who = set(), set()
+    for name, needs in st.data["needs"].items():
+        fam = app.families.get(name)
+        if fam is not None and app.installed(fam):
+            want.update(needs)
+            who.add(name)
+    for key, a in st.data["apps"].items():
+        v = a.get("verify") or {}
+        if v.get("result") == "unverifiable" and isinstance(v.get("needs"), list):
+            want.update(v["needs"])
+            who.add(key)
+    miss = shims.missing(app.env, sorted(want)) if want else []
+    return {"missing": miss, "packages": shims.packages(app.env, miss),
+            "install": shims.install_argv(app.env, miss),
+            "waiting": sorted(who) if miss else []}
+
+
+def cmd_deps(app, install=False):
+    """Show the build tools the shims miss; install: through pkexec and the
+    package manager, then the checks that waited for them are queued."""
+    from . import shims
+    d = build_needs(app)
+    if not d["missing"]:
+        app.info("deps: nothing missing")
+        return 0
+    app.info("deps: %s missing (for %s)" % (", ".join(shims.TOOL_NAMES.get(n, n)
+                                                        for n in d["missing"]),
+                                             ", ".join(d["waiting"])))
+    if not d["install"]:
+        app.info("deps: no known package manager (dnf, apt-get, pacman): install them by hand")
+        return 1 if install else 0
+    app.info("deps: %s" % " ".join(d["install"]))
+    if not install:
+        return 0
+    try:
+        r = app.env.run(d["install"], timeout=1800)
+    except (OSError, subprocess.TimeoutExpired) as ex:
+        raise AppglassError("deps: %s did not run: %s" % (d["install"][1], ex))
+    if r.returncode != 0:
+        raise AppglassError("deps: %s exited with status %d: %s" % (
+            " ".join(d["install"][:2]), r.returncode, (r.stderr or r.stdout).strip()[-500:]))
+    # the engine pass queues the checks that now can run and starts them
+    lockf, created = _lock(app.env)
+    try:
+        app._engine_store = app._engine_records = None
+        _engine_pass(app, False)
+    finally:
+        _unlock(app.env, lockf, created, app)
+    app.info("deps: installed %s" % " ".join(d["packages"]))
+    return 0
 
 
 def cmd_status(app):
@@ -2888,6 +2959,8 @@ def status_doc(app):
         # hook install ran on this machine (the plugin's seeded flag can come
         # from another one, with a copied or restored DMS config)
         "hook": hook.installed(app),
+        # the build tools the shims miss (Settings > Advanced installs them)
+        "needs": build_needs(app),
     }
 
 
@@ -4947,6 +5020,9 @@ def main(argv=None, environ=None, out=None, err=None):
                    help="the DMS plugin's uninstall sweep: wait $APPGLASS_SWEEP_GRACE "
                         "seconds (default %g), then do nothing (exit %d) if FILE exists"
                         % (SWEEP_GRACE, EXIT_KEPT))
+    dp = sub.add_parser("deps", help="the build tools the shims miss; --install gets them "
+                                     "(pkexec and the package manager)")
+    dp.add_argument("--install", action="store_true")
     sp = sub.add_parser("status", help="show colours, levels, applied families and app routes")
     sp.add_argument("--json", action="store_true", help="machine-readable status")
     sub.add_parser("levels", help="print the current levels as JSON")
@@ -5080,6 +5156,8 @@ def main(argv=None, environ=None, out=None, err=None):
                 cmd_status(app)
         elif args.cmd == "levels":
             print(json.dumps(app.levels.as_dict()), file=app.out)
+        elif args.cmd == "deps":
+            rc = cmd_deps(app, install=args.install)
         elif args.cmd == "detect":
             cmd_detect(app, as_json=args.json)
         elif args.cmd == "learn":

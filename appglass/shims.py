@@ -215,6 +215,137 @@ def _cached(env, argv, deps=(), keep=True):
     return out
 
 
+TOOLS = ("cc", "cxx", "moc", "pkgconfig")
+TOOL_NAMES = {"cc": "gcc", "cxx": "g++", "moc": "moc", "pkgconfig": "pkg-config"}
+# what a missing build need is called in each package manager (the Qt
+# modules by pkg-config name); a manager not listed gets no install command
+PACKAGES = {
+    "dnf": {"cc": "gcc", "cxx": "gcc-c++", "pkgconfig": "pkgconf-pkg-config",
+            "moc": "qt6-qtbase-devel", "Qt6Core": "qt6-qtbase-devel",
+            "Qt6Gui": "qt6-qtbase-devel", "Qt6Widgets": "qt6-qtbase-devel",
+            "Qt6Qml": "qt6-qtdeclarative-devel", "Qt6Quick": "qt6-qtdeclarative-devel"},
+    "apt-get": {"cc": "gcc", "cxx": "g++", "pkgconfig": "pkg-config",
+                "moc": "qt6-base-dev-tools", "Qt6Core": "qt6-base-dev",
+                "Qt6Gui": "qt6-base-dev", "Qt6Widgets": "qt6-base-dev",
+                "Qt6Qml": "qt6-declarative-dev", "Qt6Quick": "qt6-declarative-dev"},
+    "pacman": {"cc": "gcc", "cxx": "gcc", "pkgconfig": "pkgconf", "moc": "qt6-base",
+               "Qt6Core": "qt6-base", "Qt6Gui": "qt6-base", "Qt6Widgets": "qt6-base",
+               "Qt6Qml": "qt6-declarative", "Qt6Quick": "qt6-declarative"},
+}
+INSTALL = {"dnf": ["dnf", "install", "-y"], "apt-get": ["apt-get", "install", "-y"],
+           "pacman": ["pacman", "-S", "--needed", "--noconfirm"]}
+
+
+class MissingTools(Conflict):
+    """A shim cannot be built: needs are the tools (TOOLS) and Qt modules
+    missing on this host. The family is skipped, and a check that needs
+    the shim cannot run (unverifiable, never a fail)."""
+
+    def __init__(self, env, name, needs):
+        # the tools first (in TOOLS order), then the Qt modules
+        self.needs = sorted(set(needs), key=lambda n: (TOOLS.index(n) if n in TOOLS
+                                                        else len(TOOLS), n))
+        pk = packages(env, self.needs)
+        Conflict.__init__(self, "cannot build %s: %s missing%s" % (
+            name, ", ".join(TOOL_NAMES.get(n, n) for n in self.needs),
+            " (install %s)" % " ".join(pk) if pk else ""))
+
+
+def manager(env):
+    """The package manager install_argv runs (dnf, apt-get, pacman), or None."""
+    return next((m for m in INSTALL if env.which(m)), None)
+
+
+def packages(env, needs):
+    m = PACKAGES.get(manager(env) or "")
+    return sorted({m[n] for n in needs if n in m}) if m else []
+
+
+def missing(env, needs):
+    """The needs (TOOLS and Qt modules) this host lacks now (writes no cache:
+    status runs it)."""
+    tc = Toolchain(env, keep=False)
+    return [n for n in needs if not (getattr(tc, n) if n in TOOLS
+                                     else tc.pkg_info("--modversion", n))]
+
+
+def install_argv(env, needs):
+    """pkexec + the package manager's install of the packages for needs,
+    or None (no known manager, nothing to install)."""
+    m, pk = manager(env), packages(env, needs)
+    return ["pkexec"] + INSTALL[m] + pk if m and pk else None
+
+
+# --- prebuilt shims: built from the same source in the app's own flatpak SDK
+# by the release CI (.github/workflows/prebuilt.yml), pinned by sha256 in
+# shims/<adapter>/prebuilt.json
+
+PREBUILT_URL = "https://github.com/lung595/appGlass/releases/download/%(tag)s/%(file)s"
+PREBUILT_MAX = 16 << 20
+
+
+class Unavailable(Exception):
+    """The pinned prebuilt shim cannot be had (download failed, wrong bytes)."""
+
+
+def prebuilt_pin(adapter, runtime, sources):
+    """The prebuilt.json entry for this flatpak runtime when it was built
+    from these sources ({name: bytes}), else None."""
+    try:
+        with open(os.path.join(SHIMS, adapter, "prebuilt.json")) as f:
+            pins = json.load(f)
+    except (OSError, ValueError):
+        return None
+    pin = pins.get(runtime) if isinstance(pins, dict) and runtime else None
+    if not isinstance(pin, dict) or pin.get("source") != stamp(sources, []):
+        return None
+    if not all(isinstance(pin.get(k), str) for k in ("file", "sha256", "tag")):
+        return None
+    return pin
+
+
+def fetch(env, pin):
+    """The bytes of a pinned prebuilt shim: from the cache, else downloaded
+    from its release (APPGLASS_PREBUILT_URL overrides the URL; in a sandbox
+    only that one is used) and checked against its sha256. Raises
+    Unavailable."""
+    from .core import _atomic_write
+    cache = os.path.join(env.cache_home, "appglass", "prebuilt", pin["sha256"])
+    try:
+        with open(cache, "rb") as f:
+            data = f.read()
+        if hashlib.sha256(data).hexdigest() == pin["sha256"]:
+            return data
+    except OSError:
+        pass
+    url = env.environ.get("APPGLASS_PREBUILT_URL") or (None if env.sandbox else PREBUILT_URL)
+    if not url:
+        raise Unavailable("no download in a sandbox")
+    url = url % {"tag": pin["tag"], "file": pin["file"]}
+    import urllib.request
+    try:
+        with urllib.request.urlopen(url, timeout=30) as r:
+            data = r.read(PREBUILT_MAX + 1)
+    except (OSError, ValueError) as ex:
+        raise Unavailable("download of %s failed (%s)" % (pin["file"], ex))
+    if len(data) > PREBUILT_MAX or hashlib.sha256(data).hexdigest() != pin["sha256"]:
+        raise Unavailable("%s does not match its pinned sha256" % pin["file"])
+    try:
+        env.guard(cache)
+        os.makedirs(os.path.dirname(cache), exist_ok=True)
+        _atomic_write(cache, data)
+    except OSError:
+        pass
+    return data
+
+
+def prebuilt(ctx, dest, pin, mode=0o644):
+    """ctx.artifact at dest from the pinned prebuilt shim (fetch). Raises
+    Unavailable when it cannot be had."""
+    return ctx.artifact(os.path.basename(dest), lambda: fetch(ctx.env, pin),
+                        "prebuilt " + pin["sha256"], dest=dest, mode=mode)
+
+
 class Toolchain:
     """The host compilers: cc, cxx, pkg-config, moc (any may be None)."""
 
@@ -278,23 +409,21 @@ def build(ctx, adapter, dest, sources, steps, tools, qt=(), extra=(), mode=0o755
     tools: the Toolchain attributes the build needs ("cc", "cxx", "moc",
     "pkgconfig"); qt: pkg-config modules whose versions go into the stamp;
     extra: more stamp parts (a flatpak runtime the shim is loaded into).
-    Raises Conflict (the family is skipped) when a tool is missing.
+    Raises MissingTools (the family is skipped) when a tool or a Qt module
+    is missing.
     """
     tc = Toolchain(ctx.env, keep=not getattr(ctx.app, "dry_run", False))
-    missing = [t for t in tools if not getattr(tc, t)]
-    if missing:
-        raise Conflict("cannot build %s: %s not found (gcc-c++ and qt6-qtbase-devel)"
-                       % (os.path.basename(dest), ", ".join(missing)))
+    lack = [t for t in tools if not getattr(tc, t)]
+    vers = {m: tc.pkg_info("--modversion", m) for m in qt}
+    lack += [m for m in qt if not vers[m]]
+    if lack:
+        raise MissingTools(ctx.env, os.path.basename(dest), lack)
     parts = []
     for t in tools:
         if t in ("cc", "cxx"):
             parts += tc.version(getattr(tc, t))
     for m in qt:
-        v = tc.pkg_info("--modversion", m)
-        if not v:
-            raise Conflict("cannot build %s: pkg-config does not know %s"
-                           % (os.path.basename(dest), m))
-        parts.append("%s %s" % (m, v))
+        parts.append("%s %s" % (m, vers[m]))
     st = stamp(sources, parts + list(extra))
     name = os.path.basename(dest)
 

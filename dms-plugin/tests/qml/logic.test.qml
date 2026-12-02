@@ -346,7 +346,8 @@ Item {
         t.check("adopt argv", Logic.adoptArgv("/b/appglass"), ["sh", "-c", "exec \"$0\" \"$@\" 2>&1", "/b/appglass", "adopt"]);
         t.check("uninstall argv", Logic.uninstallArgv("/b/appglass"), ["sh", "-c", "exec \"$0\" \"$@\" 2>&1", "/b/appglass", "remove"]);
         t.check("unlink argv", Logic.unlinkArgv("/b/appglass"), ["sh", "-c", "exec \"$0\" \"$@\" 2>&1", "/b/appglass", "plugin", "remove"]);
-        t.check("action argv by name", [Logic.actionArgv("learn", "b"), Logic.actionArgv("rm -rf", "b")], [Logic.learnArgv("b"), null]);
+        t.check("deps argv", Logic.depsArgv("/b/appglass"), ["sh", "-c", "exec \"$0\" \"$@\" 2>&1", "/b/appglass", "deps", "--install"]);
+        t.check("action argv by name", [Logic.actionArgv("learn", "b"), Logic.actionArgv("deps", "b"), Logic.actionArgv("rm -rf", "b")], [Logic.learnArgv("b"), Logic.depsArgv("b"), null]);
         t.check("withApp", Logic.withApp({
             "steam": {
                 "enabled": false,

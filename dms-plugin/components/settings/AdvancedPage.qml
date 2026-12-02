@@ -63,6 +63,27 @@ CategoryPage {
 
     ActionRow {
         view: page.view
+        key: "depsButton"
+        // only while a shim waits for tools this machine can install
+        visible: page.view.shown("depsButton") && page.host.needs.missing.length > 0 && !!page.host.needs.install
+        buttonText: page.host.action === "deps" ? "Installing..." : "Install " + page.host.needs.packages.join(", ")
+        iconName: "build"
+        busy: page.host.action === "deps"
+        available: page.idle && !page.host.gone
+        onClicked: page.run("deps")
+    }
+    StyledText {
+        objectName: "depsWaiting"
+        width: parent.width
+        visible: page.view.shown("depsButton") && page.host.needs.missing.length > 0
+        text: "Waiting for them: " + page.host.needs.waiting.join(", ") + (page.host.needs.install ? "" : ". No known package manager: install " + page.host.needs.missing.join(", ") + " by hand")
+        color: Theme.surfaceVariantText
+        font.pixelSize: Theme.fontSizeSmall
+        wrapMode: Text.WordWrap
+    }
+
+    ActionRow {
+        view: page.view
         key: "reportButton"
         buttonText: "Copy report"
         iconName: "content_copy"

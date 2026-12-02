@@ -1,0 +1,59 @@
+# The prebuilt Jellyfin shim: built from shims/qtquick-shim/jfglass.cpp in the flatpak SDK of
+# Jellyfin's runtime (the SDK commit pinned in prebuilt.json), checked against the sha256 pinned
+# there, and attached to the release, where appglass downloads it from (then checks it again).
+# A push that changes the shim only builds and checks: a source change needs a new pin.
+name: prebuilt shims
+
+on:
+  push:
+    paths:
+      - "shims/qtquick-shim/**"
+      - ".github/workflows/prebuilt.yml"
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "the release tag to attach the shim to"
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  jellyfin:
+    runs-on: ubuntu-24.04
+    env:
+      PIN: shims/qtquick-shim/prebuilt.json
+      RT: org.kde.Platform/x86_64/6.11
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG || github.sha }}
+      - name: flatpak and the pinned SDK
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q flatpak jq dbus
+          # bubblewrap needs unprivileged user namespaces (restricted on Ubuntu 24.04)
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+          set -- $(jq -r --arg rt "$RT" '.[$rt].sdk' "$PIN")
+          flatpak install --user -y --noninteractive flathub "$1"
+          flatpak update --user -y --noninteractive --commit="$2" "$1"
+      - name: build and check against the pin
+        run: |
+          export XDG_RUNTIME_DIR=$(mktemp -d)
+          dbus-run-session -- shims/qtquick-shim/build-prebuilt.sh out
+          f=$(jq -r --arg rt "$RT" '.[$rt].file' "$PIN")
+          echo "$(jq -r --arg rt "$RT" '.[$rt].sha256' "$PIN")  out/$f" | sha256sum -c -
+          # the pin is for this source: appglass ignores a pin whose source differs
+          python3 -c "import sys, json; sys.path.insert(0, '.'); from appglass import shims; \
+            pin = json.load(open('$PIN'))['$RT']; \
+            src = {'jfglass.cpp': shims.source('qtquick-shim', 'jfglass.cpp')}; \
+            sys.exit(pin['source'] != shims.stamp(src, []))"
+      - name: attach to the release
+        if: env.TAG != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$TAG" out/* --clobber

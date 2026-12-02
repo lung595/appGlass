@@ -37,7 +37,9 @@ CACHE_VERSION = 4       # 2: the spawner class, more elevators, Categories=Game
                         #    binary not found yet ("missing", re-probed)
                         # 4: an AppImage read for resources/app.asar (Electron)
 STORE_VERSION = 1
-ROUTE_VERSION = 1
+ROUTE_VERSION = 2       # 2: a shim that cannot be built makes its check
+                        #    unverifiable (before: the plain app was judged, a
+                        #    fail); a fail of an older version is checked once more
 WAITING = "waiting for a check (injected route)"
 # plain markers the gate does not read as a verdict: refresh sets them for
 # an injected route that is not live but has its files (its wrapper) on disk
@@ -262,8 +264,12 @@ class Store:
                 or not isinstance(d.get("games") or {}, dict)
                 or not isinstance(d.get("queue") or [], list)):
             d = self._reset(d, raw)
+        needs = d.get("needs") if isinstance(d.get("needs"), dict) else {}
         self.data = {"version": STORE_VERSION, "apps": d.get("apps") or {},
-                     "games": d.get("games") or {}, "queue": d.get("queue") or []}
+                     "games": d.get("games") or {}, "queue": d.get("queue") or [],
+                     # family -> the build needs its last apply missed (shims.MissingTools)
+                     "needs": {k: v for k, v in needs.items() if isinstance(v, list)
+                               and all(isinstance(n, str) for n in v)}}
         self._saved = None if self._bad is not None else json.dumps(self.data, sort_keys=True)
 
     def _reset(self, d, raw):
@@ -324,6 +330,12 @@ class Store:
     def clear_plain(self, key):
         self.data["apps"].get(key, {}).pop("plain", None)
 
+    def set_needs(self, family, needs):
+        if needs:
+            self.data["needs"][family] = sorted(needs)
+        else:
+            self.data["needs"].pop(family, None)
+
     def queue(self, key):
         if key not in self.data["queue"]:
             self.data["queue"].append(key)
@@ -340,7 +352,7 @@ class Store:
         if dry or not self.dirty():
             return False
         env = self.env
-        empty = not (self.data["games"] or self.data["queue"] or
+        empty = not (self.data["games"] or self.data["queue"] or self.data["needs"] or
                      any(self.data["apps"].values()))
         if empty and not os.path.exists(self.path):
             return False
@@ -586,6 +598,22 @@ def family_gate(app, name):
     return results[0]
 
 
+def retry(app, v, fp):
+    """The check v of this fingerprint is to run again: it could not run
+    because a shim could not be built (shims.MissingTools) and the tools are
+    there now, or a day went by (a prebuilt download); or it failed under an
+    older ROUTE_VERSION."""
+    if not isinstance(v, dict) or v.get("fp") != fp:
+        return False
+    if v.get("result") == "fail":
+        return v.get("route", 1) < ROUTE_VERSION
+    if v.get("result") == "unverifiable" and isinstance(v.get("needs"), list):
+        from . import shims
+        return not shims.missing(app.env, v["needs"]) or \
+            (v.get("at") or "")[:10] != time.strftime("%Y-%m-%d")
+    return False
+
+
 def refresh(app, dry=False, families=None):
     """One engine pass over the records: the verify queue and the plain
     markers follow the gate. families: a typed apply queues checks only
@@ -618,6 +646,9 @@ def refresh(app, dry=False, families=None):
         a = st.get(key)
         state = route.get("state")
         injected = route.get("injected")
+        if route.get("family") and route.get("enabled") is not False and \
+                retry(app, a.get("verify"), fp):
+            st.queue(key)
         if state == "stale":
             if (a.get("plain") or {}).get("fp") != fp:
                 st.set_plain(key, fp, "updated: opaque until it is checked again", why="stale")

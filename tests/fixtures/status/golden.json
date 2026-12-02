@@ -1212,6 +1212,12 @@
     "bar": 0.65,
     "content": 0.6
   },
+  "needs": {
+    "install": null,
+    "missing": [],
+    "packages": [],
+    "waiting": []
+  },
   "settings_error": null,
   "summary": {
     "delegated": 1,

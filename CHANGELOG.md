@@ -4,6 +4,22 @@ All notable changes to appGlass are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 The project uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- **Jellyfin needs no compiler.** Its shim comes prebuilt from the release. The release CI builds it from the same source in the flatpak SDK of Jellyfin's runtime (`org.kde.Sdk//6.11`), and `shims/qtquick-shim/prebuilt.json` pins its sha256; appglass checks it again after the download. When the download fails, or for another runtime, it is built here as before. So Jellyfin no longer needs `g++`, the Qt headers or a host Qt of 6.11.
+- **Install build tools.** When a shim cannot be built (no compiler, no Qt headers), Settings > Advanced shows "Install <packages>". It runs the package manager (dnf, apt-get or pacman) through pkexec, which asks for your password, then the apps that waited are checked. `appglass deps` lists what is missing; `appglass deps --install` installs it.
+- **Commands.** `deps` is new. The user commands are now `apply`, `remove`, `status`, `levels`, `detect`, `learn`, `get`, `set`, `hook`, `plugin`, `adopt`, `doctor`, `restore`, `verify`, `fail` and `deps`.
+
+### Changed
+
+- **A check whose shim cannot be built is unverifiable, not a fail.** It ran the plain app and said "the window is opaque (no glass)". Now its reason names what is missing and the packages to install. It is checked again once they are installed, or a day later. A check that failed under an older appGlass runs once more.
+
+### Fixed
+
+- **Jellyfin is glass again with backdrops on.** Its item backdrop art (Display > Backdrops) covered the whole window opaque, so the home and detail pages showed no glass. The glass CSS now hides that layer. The hidden check missed it: it has no server, so it shows no backdrop.
+
 ## [0.1.7] - 2026-12-02
 
 ### Added

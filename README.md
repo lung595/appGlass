@@ -45,8 +45,8 @@ DMS 2.0.0 or newer, niri and Python 3.11 or newer. Some apps need more tools:
 | `gcc` | Any | The small C shims (Lian Li and the other WebKitGTK apps, LocalSend, ArtCraft, VectorCraft) |
 | EGL headers (`EGL/egl.h`) | Any | The colour-key shim (LocalSend, and ArtCraft when its Vulkan layer cannot run) |
 | Vulkan headers (`vulkan/vk_layer.h`) | Any | The Vulkan layer (ArtCraft, and VectorCraft, which has no route without it) |
-| `g++`, Qt 6 headers, `moc` and `pkg-config` | Qt 6 | VLC (its Qt style plugin is built from source) and the Qt shims |
-| Host Qt | 6.11 or newer | Jellyfin Desktop only |
+| `g++`, Qt 6 headers, `moc` and `pkg-config` | Qt 6 | VLC (its Qt style plugin is built from source) and the Qt shims. Settings > Advanced > Install build tools (or `appglass deps --install`) gets the missing ones |
+| Host Qt | 6.11 or newer | Jellyfin Desktop, only when its prebuilt shim cannot be downloaded (it is built here then) |
 | A DMS window rule with an opacity | No match, blur on | The glass level itself (optional, see below) |
 | `gamescope`, `niri`, `dbus-run-session` and `ffmpeg` | Any | The hidden check of the Forced and Mod routes. Without them the check cannot run, and those routes stay plain |
 | `bwrap` (bubblewrap), with user namespaces | Any | Every hidden check (host and flatpak apps alike): each one runs with no network, no system bus and no session bus of yours, in a bwrap namespace. Without it no Forced or Mod app is checked, and those routes stay plain unless you switch them on |
@@ -274,6 +274,7 @@ appglass plugin install|remove [--dry-run]
 appglass doctor [--fix]                 # check appglass's own files
 appglass verify <key> | --queue         # run the hidden check now
 appglass fail <key> [reason]            # record a failed launch by hand
+appglass deps [--install]               # the build tools the shims miss; --install gets them (pkexec)
 ```
 
 `verify` and `fail` take the key that `appglass status` shows for the app (for example `org.localsend.localsend_app`).
