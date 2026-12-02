@@ -6,6 +6,7 @@ import os
 import unittest
 
 from fixtures.sandbox import Sandbox
+from fixtures.apps import World, elf
 from appglass import engine
 
 LS = "org.localsend.localsend_app"
@@ -16,6 +17,12 @@ class FailCli(unittest.TestCase):
         self.sb = Sandbox()
         self.sb.seed_dms()
         self.sb.seed_niri()
+        # its own LocalSend: the host's apps (installed or not) never count
+        w = World(self.sb)
+        w.flatpak_app(LS, "localsend", {
+            "bin/localsend": elf(["libflutter_linux_gtk.so", "libgtk-3.so.0"])},
+            runtime="org.freedesktop.Platform/x86_64/25.08")
+        self.sb.env.update(w.env())
 
     def tearDown(self):
         self.sb.cleanup()
