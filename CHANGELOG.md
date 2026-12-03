@@ -4,6 +4,12 @@ All notable changes to appGlass are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 The project uses [Semantic Versioning](https://semver.org/).
 
+## [0.1.9] - 2026-12-03
+
+### Fixed
+
+- **Herdr 0.1.19 is glass again.** Herdr 0.1.19 refuses a theme file with alpha colours (`#rrggbbaa`): it dropped the AppGlass theme and layout ("there is no themes/appglass.json") and showed its own opaque look. The theme is now all `#rrggbb`, and the see-through colours (`canvas`, `chrome`, `background`) sit in the glass layout's root `colors`. Its new layout (`work` > `work-body` > `sheet` > `main`) painted `main` in the solid `border` colour under the panes, and its sidebar no longer paints `chrome`: the sidebar now gets `chrome`, the whole work column one `canvas`, and nothing solid is left under the terminals, the Pane gaps choices included. Layouts of the older shape are derived as before.
+
 ## [0.1.8] - 2026-12-02
 
 ### Added
@@ -244,6 +250,7 @@ The first release.
 - **The hidden check leaves no private dir behind** when the app left read-only dirs in it
   (Dux unpacks its QML read-only into the runtime dir).
 
+[0.1.9]: https://github.com/lung595/appGlass/releases/tag/v0.1.9
 [0.1.8]: https://github.com/lung595/appGlass/releases/tag/v0.1.8
 [0.1.7]: https://github.com/lung595/appGlass/releases/tag/v0.1.7
 [0.1.6]: https://github.com/lung595/appGlass/releases/tag/v0.1.6
