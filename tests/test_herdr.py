@@ -94,10 +94,13 @@ class Herdr(unittest.TestCase):
                                   "ansi", "colors"})
         self.assertEqual(len(t["ansi"]), 16)
         c = t["colors"]
-        self.assertEqual(c["canvas"], "#10141899")      # surface @ 0.60 (153)
-        self.assertEqual(c["chrome"], "#101418a6")      # surface @ 0.65 (166)
-        self.assertEqual(c["background"], "#10141800")
+        # Herdr 0.1.19 drops a theme file with any #rrggbbaa: alpha lives in the layout
+        g = self.layout()["colors"]
+        self.assertEqual(g["canvas"], "#10141899")      # surface @ 0.60 (153)
+        self.assertEqual(g["chrome"], "#101418a6")      # surface @ 0.65 (166)
+        self.assertEqual(g["background"], "#10141800")
         self.assertEqual(t["background"], "#101418")
+        self.assertEqual(set(c), {"muted", "dim", "border"})
         # text roles solid: no alpha on muted/dim/border/foreground/ansi
         for k in ("muted", "dim", "border"):
             self.assertRegex(c[k], r"^#[0-9a-f]{6}$", k)
@@ -115,7 +118,7 @@ class Herdr(unittest.TestCase):
     def test_levels_follow_dms_setting(self):
         self.sb.set_level(0.75)
         self.apply()
-        c = self.theme()["colors"]
+        c = self.layout()["colors"]
         self.assertEqual(c["canvas"], "#101418bf")      # 191
         self.assertEqual(c["chrome"], "#101418bf")      # max(0.75, 0.65)
 
@@ -130,13 +133,28 @@ class Herdr(unittest.TestCase):
         self.assertIsNone(node(lay, "sidebar")["background"])
         self.assertEqual(node(lay, "work-body")["background"], "canvas")
         # everything else is main.json as shipped
-        exp = fam.layout(main)
+        exp = fam.layout(main, lay["colors"])
         self.assertEqual(lay, exp)
         def own(n):     # a node's own keys, without its subtree
             return {k: v for k, v in n.items() if k != "children"}
         for n in fam._nodes(main):
             if n.get("id") and n["id"] not in ("root", "sidebar", "work-body"):
                 self.assertEqual(own(node(lay, n["id"])), own(n))
+
+    def test_layout_of_herdr_0_1_19(self):
+        # 0.1.19's sheet layout: main painted "border" solid under the panes
+        # and the sidebar mods stopped painting chrome
+        main = load_fixture("herdr", "main-0.1.19.json")
+        lay = fam.layout(main, {"canvas": "#101418bf"})
+        self.assertEqual(node(lay, "sidebar")["background"], "chrome")
+        self.assertEqual(node(lay, "work")["background"], "canvas")
+        for nid in ("work-body", "main"):
+            self.assertIsNone(node(lay, nid)["background"], nid)
+        self.assertNotIn("corners", node(lay, "sheet"))
+        for choice in lay["options"]["pane_gaps"]["set"].values():
+            self.assertIsNone(choice["sheet"]["background"])
+            self.assertIsNone(choice["main"]["background"])
+        self.assertEqual(lay["colors"], {"canvas": "#101418bf"})
 
     def test_layout_follows_main_updates(self):
         self.apply()
@@ -257,11 +275,11 @@ class Herdr(unittest.TestCase):
         out, err = self.apply()
         self.assertIn("'herdr-skillshare'", err)
         self.assertEqual(self.sb.json(p)["layout"], "appglass")
-        self.assertEqual(self.layout(), fam.layout(clone))
+        self.assertEqual(self.layout(), fam.layout(clone, self.layout()["colors"]))
         self.assertIsNotNone(node(self.layout(), "skillshare"))
         out, err = self.apply()
         self.assertNotIn("'herdr-skillshare'", err)
-        self.assertEqual(self.layout(), fam.layout(clone))
+        self.assertEqual(self.layout(), fam.layout(clone, self.layout()["colors"]))
         self.sb.run("remove")
         d = self.sb.json(p)
         self.assertEqual(d["layout"], "herdr-skillshare")
@@ -273,7 +291,7 @@ class Herdr(unittest.TestCase):
         p = self._herdr_rewrites(layout="herdr-skillshare")
         self.apply()
         self.assertEqual(self.sb.json(p)["layout"], "appglass")
-        self.assertEqual(self.layout(), fam.layout(clone))
+        self.assertEqual(self.layout(), fam.layout(clone, self.layout()["colors"]))
         self.sb.run("remove")
         self.assertEqual(self.sb.json(p)["layout"], "herdr-skillshare")
 
@@ -283,7 +301,7 @@ class Herdr(unittest.TestCase):
         self.apply()
         os.remove(self.p("layouts", "herdr-skillshare.json"))
         self.apply()
-        self.assertEqual(self.layout(), fam.layout(load_fixture("herdr", "main.json")))
+        self.assertEqual(self.layout(), fam.layout(load_fixture("herdr", "main.json"), self.layout()["colors"]))
         self.sb.run("remove")
         self.assertEqual(self.sb.json(p)["layout"], "herdr-skillshare")   # the bytes it had
 
@@ -467,7 +485,7 @@ class Herdr(unittest.TestCase):
         self.apply()
         t = self.theme()
         self.assertEqual(t["background"], "#f7f9ff")
-        self.assertEqual(t["colors"]["canvas"], "#f7f9ff99")
+        self.assertEqual(self.layout()["colors"]["canvas"], "#f7f9ff99")
         self.assertEqual(t["colors"]["muted"],
                          core.readable("#42474e", "#f7f9ff", 0.6, fam.TARGET))
         self._check_readable("#f7f9ff")

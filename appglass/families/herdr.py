@@ -3,10 +3,8 @@
 Herdr's home is $HERDR_APP_HOME, else $XDG_CONFIG_HOME/herdr-app. appglass
 writes there (docs/gpu.md):
 
-- themes/appglass.json (owned): DMS colours. ``colors`` takes #rrggbbaa:
-  canvas (behind the cards) = surface at the content alpha, chrome (sidebar,
-  tab bar, status bar) = surface at the bar alpha, background (terminals and
-  cards) fully clear so the canvas shows through once. muted, dim and border
+- themes/appglass.json (owned): DMS colours, all #rrggbb (Herdr 0.1.19
+  rejects a theme file with alpha: "no themes/appglass.json"). muted, dim and border
   are solid (Herdr derives them as translucent foreground, which fades the
   text on glass). popover/surface/raised are left to Herdr, so popups stay
   opaque. Every text colour (foreground, muted, dim, the 16 ANSI colours) is
@@ -16,9 +14,14 @@ writes there (docs/gpu.md):
 - layouts/appglass.json (owned): derived at every apply from Herdr's own
   layouts/main.json (Herdr writes its shipped layouts into its home on every
   start, and never updates clones): root window_blur, theme appglass,
-  terminal_opacity 0 and a clear background; the sidebar column loses its
+  terminal_opacity 0 and a clear background; root ``colors`` (#rrggbbaa):
+  canvas (behind the cards) = surface at the content alpha, chrome (sidebar,
+  tab bar) = surface at the bar alpha, background (terminals and cards)
+  fully clear so the canvas shows through once; the sidebar column loses its
   background (its mods already paint chrome, a second one stacks); work-body
-  paints the canvas. No main.json yet (Herdr never started) or a main.json
+  paints the canvas. Herdr 0.1.19's layout (a sheet node): the sidebar
+  paints chrome, the work column the canvas, work-body, sheet and main
+  nothing (main painted "border" solid under the panes). No main.json yet (Herdr never started) or a main.json
   without those nodes: the family is skipped with a warning.
 - shared.json: "layout": "appglass" merged in (other keys kept; remove puts
   the old value back, unless Herdr switched to another layout since).
@@ -49,6 +52,9 @@ FLOOR = 2.0                # below this a text colour is a bug: warn
 ANSI_ROLES = {0: "outline", 5: "tertiary", 8: "on_surface_variant"}
 SIDEBAR = "sidebar"
 WORK_BODY = "work-body"
+# Herdr 0.1.19's layout: work > work-body > sheet > main; main paints
+# "border" solid under the panes and the sidebar mods no longer paint chrome
+WORK, SHEET, MAIN = "work", "sheet", "main"
 
 
 def app_home(env):
@@ -98,13 +104,20 @@ def theme(ctx):
         "cursor": ctx.colors("primary"),
         "ansi": ansi,
         "colors": {
-            "canvas": bg + ctx.alpha_hex(lv.content),
-            "chrome": bg + ctx.alpha_hex(lv.bar),
-            "background": bg + "00",
             "muted": text(ctx.colors("on_surface_variant")),
             "dim": text(ctx.colors("outline")),
             "border": ctx.colors("outline_variant"),
         },
+    }
+
+
+def glass_colors(ctx):
+    """The see-through colours, for the layout's root ``colors``."""
+    bg, lv = ctx.colors("surface"), ctx.levels
+    return {
+        "canvas": bg + ctx.alpha_hex(lv.content),
+        "chrome": bg + ctx.alpha_hex(lv.bar),
+        "background": bg + "00",
     }
 
 
@@ -118,8 +131,9 @@ def _nodes(node):
             yield from _nodes(v)
 
 
-def layout(main):
-    """The glass layout from Herdr's main layout (a parsed dict)."""
+def layout(main, colors=None):
+    """The glass layout from Herdr's main layout (a parsed dict); colors
+    (glass_colors) merged over the root's own."""
     if not isinstance(main, dict) or not isinstance(main.get("children"), list):
         raise ValueError("not a layout tree")
     out = copy.deepcopy(main)
@@ -138,7 +152,31 @@ def layout(main):
     out["theme"] = THEME
     out["terminal_opacity"] = 0
     out["background"] = "#00000000"
+    if any(n.get("id") == SHEET for n in _nodes(out.get("children"))):
+        _sheet(out)
+    if colors:
+        root = out.get("colors") if isinstance(out.get("colors"), dict) else {}
+        out["colors"] = dict(root, **colors)
     return out
+
+
+def _sheet(out):
+    """0.1.19+: chrome on the sidebar, one canvas on the whole work column
+    (tabs, body, bottom margin), nothing solid or stacked under the panes."""
+    paint = {SIDEBAR: "chrome", WORK: "canvas", WORK_BODY: None, MAIN: None}
+    for n in _nodes(out.get("children")):
+        nid = n.get("id")
+        if nid in paint:
+            n["background"] = paint[nid]
+        elif nid == SHEET:
+            n.pop("corners", None)      # its outside paints chrome over the canvas
+    # the Pane gaps choices put chrome back on sheet and main: keep them clear
+    for opt in (out.get("options") or {}).values():
+        sets = opt.get("set") if isinstance(opt, dict) else None
+        for choice in (sets or {}).values():
+            for nid in (SHEET, MAIN):
+                if isinstance(choice, dict) and isinstance(choice.get(nid), dict):
+                    choice[nid]["background"] = None
 
 
 def _dump(obj):
@@ -167,7 +205,7 @@ def _derive(ctx, home, name):
     if text is None:
         raise ValueError("%s not found" % path)
     try:
-        return layout(json.loads(text))
+        return layout(json.loads(text), glass_colors(ctx))
     except ValueError as ex:
         raise ValueError("%s: cannot derive the glass layout (%s)" % (path, ex))
 
