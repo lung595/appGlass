@@ -161,6 +161,7 @@ The status is what [docs/apps.md](docs/apps.md) measured: **Works** (glass, meas
 | GTK4 CSS | Native | GNOME Software, Zenity, the file chooser, Flatseal, other libadwaita apps | Untested: the same CSS, not launched; plain GTK4 apps without libadwaita stay opaque (not tested) |
 | GTK3 theme | Native | Solaar, nvidia-settings | Partial: dialog bodies stay opaque |
 | GTK3 theme | Native | GPU Screen Recorder (flatpak) | Works (measured in the hidden session; buttons and fields stay opaque) |
+| GTK3 theme | Native | LibreOffice (every module, VCL gtk3 plugin) | Partial: only the menubar is glass; VCL paints the toolbars, sidebar and status bar opaque |
 | GTK3 theme | Native | Other GTK3 apps, host and flatpak | Untested |
 | Qt style plugin | Native | VLC, Kate, Konsole (flatpak) | Works |
 | Qt style plugin | Native | Other host Qt 6 Widgets apps | Untested |

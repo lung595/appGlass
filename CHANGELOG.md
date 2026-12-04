@@ -4,6 +4,12 @@ All notable changes to appGlass are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 The project uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- **LibreOffice gets the GTK3 route**, every module (Start Center, Writer, Calc, Impress, Draw, Math, Base). detect finds it by its VCL gtk3 plugin (`libvclplug_gtk3lo.so` beside `soffice`), so its launchers start it with `GTK_THEME=AppGlass`, and one niri rule matches every module's window (a window changes module in place). Only its menubar turns glass: VCL paints the toolbars, sidebar, status bar and the area around the page itself, opaque, as the fallback did. The gtk4 plugin stays opaque everywhere.
+
 ## [0.1.9] - 2026-12-03
 
 ### Fixed

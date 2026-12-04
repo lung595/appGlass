@@ -45,6 +45,41 @@ class Elf(unittest.TestCase):
         self.assertEqual(detect.exec_argv("env -u X FOO=1 app"), ["app"])
         self.assertEqual(detect.exec_argv('"/opt/My App/run" %f'), ["/opt/My App/run"])
 
+    def test_libreoffice_vcl_gtk3(self):
+        # Fedora's layout: /usr/bin/libreoffice -> program/soffice (a script
+        # that runs oosplash by a computed path); the VCL plugins beside it
+        lib = self.sb.path("usr", "lib64")
+        prog = os.path.join(lib, "libreoffice", "program")
+        self.sb.write(os.path.join(prog, "soffice"),
+                      '#!/usr/bin/sh\nexec "$sd_prog/oosplash" "$@"\n')
+        os.chmod(os.path.join(prog, "soffice"), 0o755)
+        self.sb.write(os.path.join(prog, "libvclplug_gtk4lo.so"), elf(["libgtk-4.so.1"]))
+        wrap = self.sb.write(self.sb.path("usr", "bin", "libreoffice"),
+                             '#!/usr/bin/sh\ncase $(uname -m) in\n\tx86_64)\n'
+                             '\t\tOOO_LIB_DIR="%s"\n\t\t;;\nesac\n'
+                             'exec $OOO_LIB_DIR/libreoffice/program/soffice "$@"\n' % lib)
+        os.chmod(wrap, 0o755)
+        apps = self.sb.path("usr", "share", "applications")
+        env = core.Env(dict(self.sb.env, PATH=os.path.dirname(wrap)))
+        for mod in ("writer", "calc", "impress", "draw", "startcenter"):
+            did = "libreoffice-%s.desktop" % mod
+            self.sb.write(os.path.join(apps, did),
+                          "[Desktop Entry]\nType=Application\nName=LO\nExec=libreoffice --%s %%U\n"
+                          "StartupWMClass=libreoffice-%s\n" % (mod, mod))
+        p = os.path.join(apps, "libreoffice-writer.desktop")
+        # the gtk4 plugin alone draws everything through VCL: no route
+        self.assertEqual(detect.detect_desktop(env, "libreoffice-writer.desktop", [p])["toolkit"],
+                         "unknown")
+        self.sb.write(os.path.join(prog, "libvclplug_gtk3lo.so"), elf(["libgtk-3.so.0"]))
+        for mod in ("writer", "calc", "impress", "draw", "startcenter"):
+            did = "libreoffice-%s.desktop" % mod
+            r = detect.detect_desktop(env, did, [os.path.join(apps, did)])
+            self.assertEqual((r["toolkit"], r["strong"]), ("gtk3", True), did)
+            self.assertIn("file libvclplug_gtk3lo.so next to the binary -> gtk3", r["evidence"])
+            # a window changes module in place: every module's app-id
+            self.assertEqual(r["app_ids"], ["^libreoffice-[a-z]+$"])
+            self.assertEqual(r["classes"], {})
+
 
 class Scan(unittest.TestCase):
     @classmethod

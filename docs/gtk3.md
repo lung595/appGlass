@@ -1,7 +1,7 @@
 # GTK3
 
 GTK3 apps on native Wayland get real glass from CSS alone: no RGBA visual, no code change, no daemon. Solaar and nvidia-settings were tested in a nested niri session, along with a GTK3 test app (headerbar, menubar, toolbar, sidebars, notebook, textview, treeview, statusbar, popover, menu). Content reaches 0.60, bars 0.65 and menus/popovers 1.0, and the text stays opaque. The base rules need a notebook add-on, and `GtkDialog` bodies are not covered yet.
-Timeshift (runs as root through pkexec and XWayland), GIMP, LibreOffice and Thunderbird stay on the global niri opacity fallback. Inkscape is partial at best.
+LibreOffice takes the same theme through its VCL gtk3 plugin, but only its menubar turns glass: VCL paints the rest itself, opaque. Timeshift (runs as root through pkexec and XWayland), GIMP and Thunderbird stay on the global niri opacity fallback. Inkscape is partial at best.
 
 ## Apps
 
@@ -14,7 +14,7 @@ Timeshift (runs as root through pkexec and XWayland), GIMP, LibreOffice and Thun
 | Thunar | Documented only (not installed) | yes (expected) | Same CSS. The side pane is a `.sidebar` treeview and the views are `.view`/iconview | `opacity 1.0`, app-id `thunar` |
 | Inkscape 1.x | Documented only (not installed) | partial (expected: panels only) | Extra CSS in `~/.config/inkscape/ui/style.css`. The canvas is opaque | `opacity 1.0`, app-id `org.inkscape.Inkscape`, only if adopted |
 | GIMP (2.10 = GTK2, 3.x = GTK3) | Documented only (not installed) | no (fallback) | 2.10: no CSS alpha path. 3.x: its own `gimp.css` theme overrides colours, and the canvas is opaque | None (fallback, or keep it opaque) |
-| LibreOffice (VCL gtk3 plugin) | Documented only (not installed) | no (fallback) | VCL paints its own opaque surfaces, so GTK CSS alpha never reaches the window | None (fallback) |
+| LibreOffice 26.8.3 (VCL gtk3 plugin, Fedora rpm) | Tested in a nested niri session (Writer, Start Center) | partial (menubar only) | Same theme, by launcher override of every `libreoffice-*.desktop`. VCL paints the toolbars, sidebar, rulers, status bar and the area around the page itself, opaque | `opacity 1.0`, app-id `^libreoffice-[a-z]+$` (every module) |
 | Thunderbird | Documented only (not installed) | no (not via GTK3) | Gecko draws its own UI (Gecko/userChrome, not covered by these docs yet) | None (fallback) |
 
 ## Levels
@@ -228,6 +228,22 @@ Contrast (WCAG, premultiplied-correct composite over blurred wallpaper / white /
 - **Bug with the add-on:** once the column header is glass, the header text ("Priority", "Pattern"…) fell below 2:1 on the white composite (measured on the uncorrected composite; to re-measure). The proposed `color: @window_fg_color` rule above addresses it, but it is untested. The disabled toolbar "minus" icon is just as faint, which is acceptable for a disabled icon.
 - Not opened: nvidia-settings' own PowerMizer combo, the App Profiles editor dialogs (these are `GtkDialog` and so are affected by the dialog gap) and tooltips.
 
+### LibreOffice (VCL gtk3 plugin)
+
+LibreOffice 26.8.3 (Fedora rpm), content 0.60. detect finds it by its VCL gtk3 plugin, `libvclplug_gtk3lo.so` next to `soffice` (`/usr/lib64/libreoffice/program`): toolkit gtk3, so the generic GTK3 route gives every `libreoffice-*.desktop` launcher (and its Actions: New Document, Calc, Impress ...) `GTK_THEME=AppGlass`. One `soffice` draws every module, and a window changes module in place (Start Center to Writer to Calc), so its niri rule matches `^libreoffice-[a-z]+$`: Start Center (`NoDisplay=true` on Fedora, so it has no launcher of its own), Writer, Calc, Impress, Draw, Math and Base. Under niri LibreOffice picks the gtk3 plugin by itself (the same pixels with `SAL_USE_VCLPLUGIN=gtk3`), so the launcher sets only `GTK_THEME`.
+
+| Region | Alpha |
+|---|---|
+| Menubar (a real `GtkMenuBar`) | Writer 153-255 (the text 255), Start Center 166 |
+| Toolbars, sidebar tab bar, rulers, status bar, area around the page, Start Center body | 255 (VCL-painted) |
+| Document page | 255 (white, opaque by design) |
+
+The other plugins measured at the same level: `SAL_USE_VCLPLUGIN=gtk4` (with the gtk4 family's `gtk.css`) is 255 everywhere, the menubar included. The Qt plugins (`libreoffice-qt6`, `libreoffice-kf6`) are not installed here, so the Qt style route on LibreOffice is untested; with only a Qt plugin installed, detect finds no gtk3 plugin and LibreOffice keeps the fallback look.
+
+Why only the menubar: VCL paints its own widgets (toolbars, sidebar, rulers, status bar) with opaque colours, whatever alpha the theme gives (measured 255). The theme reaches only the native GTK widgets. Its native dialogs (Tools > Options and other welded dialogs, `GtkDialog`) take the theme's `dialog.background` rule too, but none was opened in the test (no pointer input).
+
+Limits: LibreOffice is single-instance. Started first from a shell (no `GTK_THEME`), a later launch from the menu opens in that plain instance: the window is opaque, as with the fallback. A desktop that makes LibreOffice pick its kf6/qt6 plugin (KDE) gets an opaque window. The detect cache is keyed on the files it read, so a gtk3 plugin installed after LibreOffice itself is found at LibreOffice's next update. The LibreOffice flatpak is untested.
+
 ## What breaks / caveats
 
 - **Notebooks opaque without the add-on.** This is common in preferences and settings windows (2 of 6 nvidia-settings pages). Ship the add-on.
@@ -248,5 +264,4 @@ Contrast (WCAG, premultiplied-correct composite over blurred wallpaper / white /
 - **Thunar.** Expected to work with the same CSS in mode A or B: the side pane is a `.sidebar` treeview, which gives 0.65, and the views are `.view`/iconview, which give 0.60. Add `thunar` to the niri regex, and in mode B override `thunar.desktop`. Unverified.
 - **Inkscape 1.x** (GTK3; GTK4 port in progress). It loads its own UI theme plus `~/.config/inkscape/ui/style.css` on top of the GTK theme. Docks and panels could take the glass rules there, but the canvas is opaque. Partial: adopt it (with `app-id=r#"^org\.inkscape\.Inkscape$"#`, `opacity 1.0`) only if the panels-only look is wanted. Unverified.
 - **GIMP.** 2.10 is GTK2, with no CSS alpha path. 3.x is GTK3, but its own theme CSS (`gimp.css`) overrides the colours, and the canvas is opaque by design. Keep the fallback, or keep it fully opaque as an image editor. Unverified.
-- **LibreOffice** (VCL gtk3 plugin). VCL paints most surfaces itself with opaque colours derived from the theme, and the document canvas is opaque. A GTK3 CSS alpha does not reach the window background. Fallback. Unverified.
 - **Thunderbird.** Gecko draws its own UI, and GTK only supplies native colours and dialogs. Not a GTK3 CSS target: Gecko/userChrome is not covered by these docs yet, so it keeps the global niri opacity.

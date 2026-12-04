@@ -12,7 +12,7 @@ exists but was not verified on this app (the probe's or the expected result is i
 glass, partial or opaque only for rows tested here (a glass row needs a PASS) or earlier;
 **glass (popups unverified)** = a PASS that opened no popup on a toolkit that has popups.
 
-58 rows (a row can name several apps): 17 tested here, 17 earlier, 21 probe, 3 documented. 23 glass (5 with popups unverified), 6 partial, 1 opaque, 7 untested, 21 needs adapter.
+58 rows (a row can name several apps): 17 tested here, 18 earlier, 20 probe, 3 documented. 23 glass (5 with popups unverified), 7 partial, 1 opaque, 7 untested, 20 needs adapter.
 
 | App | Toolkit | Family | Route | Tested | Result | Measured / reason | Evidence |
 |---|---|---|---|---|---|---|---|
@@ -66,7 +66,7 @@ glass, partial or opaque only for rows tested here (a glass row needs a PASS) or
 | Resources 1.10.2 (flatpak) | GTK4 / libadwaita | gtk4 | gtk.css delivered to the flatpak (FLATPAK_APPS) | here | glass (popups unverified) | PASS: bg 153 (76%), text 255, no popup. no popup opened (its menu button has no key binding); sidebar graphs at their own alpha | shots/adapters/resources2.json |
 | Bottles | GTK4 / libadwaita | - | gtk4 css | probe | needs adapter | probe: partial. a modal AdwWindow is 204 with the generic css (B5b). Headless verify here blocked: without a Wine runner (a download) Bottles opens its onboarding dialog over the window (gtk4 css: dialog 255, the window under its dim 204; shots/adapters/bottles2.json) | b5b/results.json |
 | Rhythmbox 3.5.1 (flatpak) | GTK3 | - | probe: the gtk3 family's AppGlass theme copied by hand into the flatpak (~/.var/app/<id>/data/themes, dank-colors.css beside it) and GTK_THEME=AppGlass | here | needs adapter | expected: glass. PASS: bg 153 (84%), text 255, no popup. glass with the gtk3 theme, but the gtk3 family does not deliver to flatpaks yet (adapter work: theme copy plus GTK_THEME for the flatpak); toolbar and sidebar 166; no popup opened (no key opens its menu) | shots/adapters/rhythmbox3.json |
-| LibreOffice | VCL gtk3 | - | gtk3 theme | probe | needs adapter | probe: partial. VCL-painted surfaces (Start Center, toolbars, document) stay 255 | b5b/results.json |
+| LibreOffice 26.8.3 (Writer, Start Center; every module) | VCL gtk3 | gtk3 | AppGlass theme by launcher override of every libreoffice-*.desktop, found by its VCL gtk3 plugin (libvclplug_gtk3lo.so); one niri rule for every module (^libreoffice-[a-z]+$). Measured in a nested niri at 0.60 | earlier | partial | only the menubar is glass (Writer 153, Start Center 166); VCL paints the toolbars, sidebar, status bar, Start Center body and the area around the page opaque (255), the page white. The gtk4 plugin is 255 everywhere; the Qt plugins not installed | docs/gtk3.md#libreoffice-vcl-gtk3-plugin |
 | Inkscape | GTK3 | - | gtk3 theme + ui/style.css | probe | needs adapter | probe: partial. canvas and rulers opaque by design | b5b/results.json |
 | Thunderbird | Gecko | - | userChrome.css | probe | needs adapter | probe: glass. needs a Gecko family | b5b/results.json |
 | Joplin | Electron | - | user CSS | probe | needs adapter | probe: glass. needs an app CSS writer | b5b/results.json |
