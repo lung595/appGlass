@@ -270,6 +270,23 @@ class Fingerprint(unittest.TestCase):
         self.assertEqual([e for e in self.extras(rec()) if e.startswith("webkitgtk ")], [])
 
 
+    def test_a_flatpak_counts_its_runtime_not_the_host_library(self):
+        rt = "org.gnome.Platform/x86_64/51"
+        d = os.path.join(self.lib, "fp", "runtime", rt)
+        os.makedirs(d)
+        os.symlink("abc123", os.path.join(d, "active"))
+        r = rec(names=["com.example.Web"], flatpak={"installation": "user", "runtime": rt})
+        self.env = core.Env({"HOME": self.lib, "PATH": "/usr/bin",
+                             "FLATPAK_USER_DIR": os.path.join(self.lib, "fp"),
+                             "FLATPAK_SYSTEM_DIR": os.path.join(self.lib, "none")})
+        x = self.extras(r)
+        self.assertIn("runtime %s abc123" % rt, x)
+        self.assertEqual([e for e in x if e.startswith("webkitgtk ")], [])
+        os.unlink(os.path.join(d, "active"))
+        os.symlink("def456", os.path.join(d, "active"))
+        self.assertNotEqual(self.extras(r), x)
+
+
 class Route(unittest.TestCase):
     def setUp(self):
         self.w = ShimWorld()
