@@ -6,8 +6,11 @@
 # agl-hook.js in the main process (clear window background, page CSS and script), then starts
 # the app's own main script. The installed app is never changed. The page script
 # (electron-glass.js) reads the page's own colours and marks it; electron-glass.css paints the
-# marks at the levels `appglass levels` gives at every launch. Every start without glass says
-# why on stderr and starts the app as its launcher does.
+# marks at the levels `appglass levels` gives at every launch. A VS Code build gets the VS Code
+# stylesheet instead (electron-vscode.css, no page script). A flatpak (<command> is
+# `flatpak run ... <app-id>`) runs its copy as its /app: flatpak run --app-path, the lib dir read
+# only and the hook's variables for that run only (no flatpak override). Every start without
+# glass says why on stderr and starts the app as its launcher does.
 # Undo: appglass remove --only electron
 set -u
 LIB="$HOME/.local/lib/appglass/electron"
@@ -18,21 +21,43 @@ plain() { say "$1, running without glass"; shift; exec "$@"; }
 case $AGKEY in */*|.*|'') plain "bad key '$AGKEY'" "$@" ;; esac
 # the engine (appglass verify, launch-check): a plain/ marker means start the plain app
 [ -e "${XDG_STATE_HOME:-$HOME/.local/state}/appglass/plain/$AGKEY" ] && plain "glass paused by appglass" "$@"
-for f in agl-copy.py agl-loader.js agl-hook.js electron-glass.js electron-glass.css.tmpl; do
+for f in agl-copy.py agl-loader.js agl-hook.js electron-glass.js electron-glass.css.tmpl \
+    electron-vscode.css.tmpl; do
     [ -f "$LIB/$f" ] || plain "$LIB/$f missing" "$@"
 done
 lv=$("@APPGLASS@" levels 2>/dev/null) || lv=''
 [ -n "$lv" ] || lv='{"content":0.6,"bar_over_content":0.125}'
 c=$(printf '%s' "$lv" | jq -r '(.content * 1000 | round) / 10')
 b=$(printf '%s' "$lv" | jq -r '(.bar_over_content * 1000 | round) / 10')
-for v in "$c" "$b"; do printf '%s' "$v" | grep -qxE '[0-9]+(\.[0-9]+)?' || plain "no levels" "$@"; done
-css="$LIB/electron-glass.css"
-sed -e "s/{{content}}/$c/g" -e "s/{{bar_over}}/$b/g" "$LIB/electron-glass.css.tmpl" > "$css.$$.tmp" &&
-    mv -f "$css.$$.tmp" "$css" || { rm -f "$css.$$.tmp"; plain "cannot write $css" "$@"; }
+cr=$(printf '%s' "$lv" | jq -r '.content')
+br=$(printf '%s' "$lv" | jq -r '.bar_over_content')
+for v in "$c" "$b" "$cr" "$br"; do
+    printf '%s' "$v" | grep -qxE '[0-9]+(\.[0-9]+)?' || plain "no levels" "$@"
+done
+# electron-glass.css in percent, electron-vscode.css (the VS Code stylesheet) in fractions
+css="$LIB/electron-glass.css" js="$LIB/electron-glass.js" vcss="$LIB/electron-vscode.css"
+{ sed -e "s/{{content}}/$c/g" -e "s/{{bar_over}}/$b/g" "$LIB/electron-glass.css.tmpl" > "$css.$$.tmp" &&
+    mv -f "$css.$$.tmp" "$css" &&
+    sed -e "s/{{content}}/$cr/g" -e "s/{{bar_over}}/$br/g" "$LIB/electron-vscode.css.tmpl" \
+        > "$vcss.$$.tmp" && mv -f "$vcss.$$.tmp" "$vcss"; } ||
+    { rm -f "$css.$$.tmp" "$vcss.$$.tmp"; plain "cannot write the stylesheets in $LIB" "$@"; }
+# a flatpak: the copy is made of its deploy's files/ (its /app)
+src=$1 fp=''
+if [ "${1##*/}" = flatpak ] && [ "${2:-}" = run ]; then
+    fp=$1 fid='' n=0
+    for a in "$@"; do
+        n=$((n + 1)); [ $n -le 2 ] && continue
+        case $a in -*) ;; *) fid=$a; break ;; esac
+    done
+    loc=$("$fp" info --show-location "$fid" 2>/dev/null) && [ -d "$loc/files" ] ||
+        plain "no flatpak '$fid' found" "$@"
+    src=$loc/files
+fi
 # the copies live in the cache (the hidden check of appglass verify hands its own store in)
 STORE=${APPGLASS_ELECTRON_STORE:-${XDG_CACHE_HOME:-$HOME/.cache}/appglass/electron}
-out=$(python3 -I "$LIB/agl-copy.py" "$STORE/$AGKEY" "$1" "$LIB") || plain "no glass copy of $1" "$@"
+out=$(python3 -I "$LIB/agl-copy.py" "$STORE/$AGKEY" "$src" "$LIB") || plain "no glass copy of $src" "$@"
 run=$(printf '%s\n' "$out" | sed -n 1p)
+printf '%s\n' "$out" | grep -qx vscode && css=$vcss js=''
 # an AppImage: its updater (electron-updater) replaces the file named by APPIMAGE, the original
 img=$(printf '%s\n' "$out" | sed -n 's/^appimage=//p')
 [ -n "$img" ] && export APPIMAGE="$img"
@@ -40,4 +65,13 @@ shift
 # two launches with no window on this app version: the engine pauses the glass
 command -v setsid >/dev/null 2>&1 && setsid -f "@APPGLASS@" launch-check "$AGKEY" $$ \
     >/dev/null 2>&1 </dev/null
-exec env AGL_CSS="$css" AGL_JS="$LIB/electron-glass.js" "$run" "$@"
+if [ -n "$fp" ]; then
+    shift      # run
+    if [ -n "$js" ]; then
+        exec "$fp" run --app-path="$run" --filesystem="$LIB":ro --env=AGL_CSS="$css" \
+            --env=AGL_JS="$js" "$@"
+    fi
+    exec "$fp" run --app-path="$run" --filesystem="$LIB":ro --env=AGL_CSS="$css" "$@"
+fi
+[ -n "$js" ] && exec env AGL_CSS="$css" AGL_JS="$js" "$run" "$@"
+exec env AGL_CSS="$css" "$run" "$@"

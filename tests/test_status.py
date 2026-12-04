@@ -121,7 +121,7 @@ class Status(unittest.TestCase):
         # a toolkit adapter whose families do not list the app is left out:
         # picked, it would only give the fallback
         self.assertEqual(apps["discord"]["routes"], ["electron-vencord"])
-        self.assertEqual(apps["md.example.Electron"]["routes"], [])
+        self.assertEqual(apps["md.example.Electron"]["routes"], ["electron-loader"])
         self.assertEqual(apps["org.example.Flutter"]["routes"], [])
         # Steam has no route: opaque, no switch (docs/steam.md)
         self.assertEqual(apps["steam"]["routes"], [])

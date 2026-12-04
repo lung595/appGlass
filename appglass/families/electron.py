@@ -1,6 +1,7 @@
-"""electron-loader, generic: every host Electron app no family lists (Signal,
-Slack, Element, ...: an AppImage or a directory install) the engine routes
-here. Obsidian, Discord, Feishin and VSCodium keep their own families.
+"""electron-loader, generic: every Electron app no family lists (Signal,
+Slack, Element, VS Code, ...: an AppImage, a directory install or a flatpak)
+the engine routes here. Obsidian, Discord, Feishin and VSCodium keep their
+own families.
 
 The engine finds the apps by toolkit (detect: resources/app.asar next to the
 binary, or inside the AppImage), not by a list. Most Electron apps refuse a
@@ -11,14 +12,19 @@ with reflinks) in $XDG_CACHE_HOME/appglass/electron/<key>/, with the app's
 app.asar renamed _app.asar and a loader asar in its place. The loader
 installs agl-hook.js (the window background cleared, the page CSS and
 script) and starts the app's own main script. The installed app is never
-changed; an update makes a new copy at the next launch. It loads code into
+changed; an update makes a new copy at the next launch. A flatpak's copy is
+made of its deploy's files/ (its /app) and runs as its /app: the wrapper
+adds --app-path, the lib dir read only and the hook's variables to that
+flatpak run only (no flatpak override is written). It loads code into
 the app, so it is injected (OPT_IN): each app goes live once the hidden
 check passed for its version, or when you switch it on yourself.
 
 The page is marked by its own colours (webkit-glass.js, shared with the
 webkit family: the page colour at the content level, large boxes of another
 colour at the bar level, popups and text untouched), so no app needs a
-stylesheet of its own.
+stylesheet of its own. A VS Code build (out/vs/workbench in its folder: VS
+Code, Code - OSS) gets the VS Code stylesheet of the vscodium family instead
+(electron-vscode.css, its palette filled in on apply, its levels at launch).
 
 A launcher of yours with no system one (an AppImage's, written by a software
 center) is edited in place, backed up and restored on remove; a system
@@ -29,6 +35,7 @@ Files (owned, removed by remove):
   ~/.local/lib/appglass/electron/electron-glass.js
   ~/.local/lib/appglass/electron/electron-glass.css.tmpl
   ~/.local/lib/appglass/electron/electron-glass.css   rendered on apply and at launch
+  ~/.local/lib/appglass/electron/electron-vscode.css.tmpl, electron-vscode.css   the same
   ~/.local/bin/appglass-electron                      the launch wrapper (<key> <command> ...)
   ~/.local/share/applications/<app>.desktop           Exec= appglass-electron <key> <the app's Exec>
 The copies ($XDG_CACHE_HOME/appglass/electron) are not owned files: remove
@@ -41,6 +48,7 @@ import shutil
 
 from .. import detect, shims
 from ..core import Conflict
+from . import vscodium
 
 NAME = "electron"
 ADAPTER = "electron-loader"
@@ -116,12 +124,23 @@ def _launch_target(rec):
     return argv[0] if os.path.isabs(argv[0]) else shutil.which(argv[0])
 
 
+def _flatpak_files(env, rec):
+    """A flatpak's deploy files/ dir (its /app), or None."""
+    path = rec.get("path")
+    if not path or not os.path.isfile(path):
+        return None
+    e = detect.parse_desktop(path)
+    fid = e.get("X-Flatpak") or detect.flatpak_id(detect.exec_argv(e.get("Exec", "")))
+    info = detect.flatpak_app(env, fid) if fid else None
+    return info["files"] if info else None
+
+
 def accepts(rec):
-    """None for a host Electron app whose launcher starts an AppImage, or a
-    file of the directory that holds resources/app.asar (or the one above),
-    else why not."""
+    """None for an Electron flatpak, or a host Electron app whose launcher
+    starts an AppImage, or a file of the directory that holds
+    resources/app.asar (or the one above), else why not."""
     if rec.get("flatpak"):
-        return "Electron flatpak: the glass copy is for host apps (no route yet)"
+        return None
     t = _launch_target(rec)
     if not t or not os.path.exists(t):
         return "its launcher starts nothing appglass can find"
@@ -151,7 +170,7 @@ def verify_prepare(env, rec, home):
     """The copy, built before the hidden session waits for the window (an
     AppImage unpacks for seconds): the wrapper's own agl-copy.py call, from
     the staged lib in the throwaway HOME (the same bytes, so the same copy)."""
-    t = _launch_target(rec)
+    t = _flatpak_files(env, rec) if rec.get("flatpak") else _launch_target(rec)
     if not t:
         return None
     lib = os.path.join(home, ".local", "lib", "appglass", LIB)
@@ -159,11 +178,31 @@ def verify_prepare(env, rec, home):
             t, lib]
 
 
+# the first-run state of the apps it knows, so the hidden check shoots the
+# app and not its first-run dialog: {key: {path under HOME: bytes}}
+SEEDS = {
+    # the flatpak's launcher script asks about the password store in a zenity
+    # dialog until Signal has a config.json; Signal takes {} and adds its key
+    "org.signal.Signal": {".var/app/org.signal.Signal/config/Signal/config.json": b"{}\n"},
+}
+
+
+def verify_seed(env, rec):
+    return dict(SEEDS.get(rec.get("key"), {}))
+
+
 def css(ctx):
     lv = shims.levels(ctx)
     return shims.fill(shims.source("webkit-shim", "webkit-glass.css.tmpl").decode("utf-8"),
                       [("content", shims.jq_pct(lv["content"])),
                        ("bar_over", shims.jq_pct(lv["bar_over_content"]))])
+
+
+def vscode_tmpl(ctx):
+    """The vscodium family's stylesheet with the palette filled in; the
+    wrapper fills the levels at launch."""
+    return shims.fill(shims.source(vscodium.ADAPTER, vscodium.TMPL).decode("utf-8"),
+                      [(r, shims.rgb(ctx, r, fb)) for r, fb in vscodium.ROLES])
 
 
 def launcher(text, wrapper_path, key):
@@ -205,6 +244,9 @@ def apply(ctx):
     paths = [ctx.write_owned(shims.lib_dir(env, LIB, n), shims.source(a, s))
              for n, (a, s) in sorted(FILES.items())]
     paths.append(ctx.write_owned(shims.lib_dir(env, LIB, "electron-glass.css"), css(ctx)))
+    paths.append(ctx.write_owned(shims.lib_dir(env, LIB, "electron-vscode.css.tmpl"),
+                                 vscode_tmpl(ctx)))
+    paths.append(ctx.write_owned(shims.lib_dir(env, LIB, "electron-vscode.css"), vscodium.css(ctx)))
     w = shims.wrapper(ctx, "electron-loader", WRAPPER)
     paths.append(w)
     # held opaque (a failed check) or switched off: the launcher starts the plain app again

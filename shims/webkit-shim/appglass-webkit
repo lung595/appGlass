@@ -42,6 +42,15 @@ if [ -f "$LIB/appglass-wk.so" ] && [ -f "$LIB/webkit-glass.js" ] && sed -e "s/{{
 # two launches with no window on this app version: the engine pauses the glass
 command -v setsid >/dev/null 2>&1 && setsid -f "@APPGLASS@" launch-check "$AGKEY" $$ \
     >/dev/null 2>&1 </dev/null
+    # a flatpak: the shim goes in by flatpak run's own options, for this run only (no flatpak
+    # override); it loads in the runtime (it needs glibc 2.34, everything else by dlsym) and
+    # passes through the flatpak's launcher script (APPGLASS_WK_RELAY) to the app
+    if [ "${1##*/}" = flatpak ] && [ "${2:-}" = run ]; then
+        fp=$1; shift 2
+        exec "$fp" run --filesystem="$LIB":ro --env=LD_PRELOAD="$LIB/appglass-wk.so" \
+            --env=APPGLASS_CSS="$css" --env=APPGLASS_JS="$LIB/webkit-glass.js" \
+            --env=APPGLASS_WK_RELAY=1 "$@"
+    fi
     exec env LD_PRELOAD="$LIB/appglass-wk.so${LD_PRELOAD:+:$LD_PRELOAD}" APPGLASS_CSS="$css" \
         APPGLASS_JS="$LIB/webkit-glass.js" "$@"
 fi

@@ -479,16 +479,16 @@ Item {
                     t.press(root.find(p, "rail-apps"));
                     // an app with no route to pick from: nothing forced is
                     // offered, the switch saves only the switch, the row says why
-                    t.check("no routes listed", root.findAll(p, "route-md.example.Electron-", []).length, 0);
-                    t.check("no route list: the reason shows", root.find(p, "reason-md.example.Electron").text, "Electron flatpak: the glass copy is for host apps (no route yet)");
+                    t.check("no routes listed", root.findAll(p, "route-org.example.Flutter-", []).length, 0);
+                    t.check("no route list: the reason shows", root.find(p, "reason-org.example.Flutter").text, "family localsend does not list this app");
                     root.saveMark = PluginService.saves.length;
-                    t.tap(root.find(p, "appToggle-md.example.Electron"));
-                    t.check("a forced app with no route list does not ask", root.shown("confirm-md.example.Electron"), false);
-                    t.check("and saves the switch only (no route)", root.saved("apps")["md.example.Electron"], {
+                    t.tap(root.find(p, "appToggle-org.example.Flutter"));
+                    t.check("a forced app with no route list does not ask", root.shown("confirm-org.example.Flutter"), false);
+                    t.check("and saves the switch only (no route)", root.saved("apps")["org.example.Flutter"], {
                         "enabled": true
                     });
-                    t.tap(root.find(p, "appToggle-md.example.Electron"));
-                    t.check("off again", root.saved("apps")["md.example.Electron"], {
+                    t.tap(root.find(p, "appToggle-org.example.Flutter"));
+                    t.check("off again", root.saved("apps")["org.example.Flutter"], {
                         "enabled": false
                     });
                     // --- Pause: one write

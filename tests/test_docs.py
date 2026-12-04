@@ -1236,7 +1236,6 @@ class FallbackOrOpaque(unittest.TestCase):
         "Java": {"key": "j", "names": ["j"], "toolkit": "java"},
         "Tk": {"key": "t", "names": ["t"], "toolkit": "tk"},
         "X11 apps of other toolkits": {"key": "x", "names": ["x"], "toolkit": "x11"},
-        "Electron flatpaks": {"key": "e", "names": ["e"], "toolkit": "electron", "flatpak": True},
     }
     OPAQUE = {
         "Games": {"key": "g", "names": ["g"], "toolkit": "game"},

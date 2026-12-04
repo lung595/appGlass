@@ -1,6 +1,13 @@
-"""webkit-shim, generic: every host WebKitGTK app (GTK3 + WebKitGTK 4.x, as
-Tauri / wry builds them) the engine routes here (Kiri, ...). Lian Li keeps
-its own family (lianli: its own CSS from its theme variables).
+"""webkit-shim, generic: every WebKitGTK app (GTK3 + WebKitGTK 4.x, as
+Tauri / wry builds them) the engine routes here (Kiri, the Modrinth App
+flatpak, ...). Lian Li keeps its own family (lianli: its own CSS from its
+theme variables).
+
+A flatpak gets the same shim built on the host: it resolves GTK and WebKit
+with dlsym and needs only glibc 2.34, so it loads in a flatpak runtime. The
+wrapper hands it in by flatpak run's own options for that run (read-only
+--filesystem, --env=LD_PRELOAD=...; no flatpak override), and
+APPGLASS_WK_RELAY lets it pass through the flatpak's launcher script.
 
 The engine finds the apps by toolkit (detect: the binary links
 libwebkit2gtk-4.x and libgtk-3), not by a list. The route loads code into
@@ -63,11 +70,9 @@ def installed(env):
 
 
 def accepts(rec):
-    """None for a host app that links WebKitGTK 4.x with GTK3 (the shim's
-    window code is GTK3) and is started by its binary, not a script, else
-    why not."""
-    if rec.get("flatpak"):
-        return "WebKitGTK flatpak: a host-built preload does not load in its runtime (ABI)"
+    """None for an app that links WebKitGTK 4.x with GTK3 (the shim's
+    window code is GTK3): a flatpak, or a host app started by its binary,
+    not a script; else why not."""
     if rec.get("user_only"):
         return "a launcher of yours with no system one: left as it is"
     ev = " ".join(rec.get("evidence") or ())
@@ -77,6 +82,10 @@ def accepts(rec):
         return "no libwebkit2gtk-4.x in its binary: the shim has nothing to hook"
     if "libgtk-3" not in ev:
         return "no libgtk-3 in its binary: the shim's window code is GTK3 only"
+    if rec.get("flatpak"):
+        # the wrapper hands the shim in by flatpak run's options; it passes through the
+        # flatpak's launcher script to the app (APPGLASS_WK_RELAY, appglass-wk.c)
+        return None
     exe = rec.get("exec")
     if exe and os.path.isfile(exe) and not detect.is_elf(exe):
         # the shim stays in the first process it loads in and scrubs itself
