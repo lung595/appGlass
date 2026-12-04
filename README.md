@@ -171,15 +171,17 @@ The status is what [docs/apps.md](docs/apps.md) measured: **Works** (glass, meas
 | Vencord theme | Mod | Discord with Vencord | Untested: expected partial, not measured (Discord needs a signed-in account); needs the Vencord client mod |
 | Electron inspector hook | Forced | Feishin | Works, after its check |
 | Electron inspector hook | Forced | VSCodium | Works, after its check; popups not checked (no menu was opened) |
-| Electron loader (a copy of the app) | Forced | Signal (AppImage) | Works, after its check (measured on its first screen, no account) |
-| Electron loader (a copy of the app) | Forced | Element, Slack, other host Electron apps (AppImages, directory installs) | Untested: the same route, not run on another app; Electron flatpaks get the fallback |
+| Electron loader (a copy of the app) | Forced | Signal (AppImage) | Works, after its check (measured on its first screen, no account); popups not checked |
+| Electron loader (a copy of the app) | Forced | Signal, VS Code (flatpaks) | Works, after its check (measured in the hidden session on their first screen; VS Code's minimap and Copilot chat panel stay opaque); popups not checked |
+| Electron loader (a copy of the app) | Forced | Element, Slack, other Electron apps (AppImages, directory installs, flatpaks) | Untested: the same route, not run on another app |
 | WebKit shim | Forced | Lian Li Linux | Not glass by default: the shim paints the glass, but its hidden check cannot judge it (with its daemon hidden it shows a "Waiting for daemon" dialog), so the check is unverifiable and Lian Li stays opaque until you switch it on (then it stays glass) |
 | Generic WebKit shim | Forced | Kiri | Works, after its check (measured on its setup screen) |
-| Generic WebKit shim | Forced | Other host GTK3 WebKitGTK 4.x and Tauri apps whose window is the web view | Untested: the same route, not run on another app; native widgets beside the view keep it opaque; WebKitGTK flatpaks and WebKitGTK 6 (GTK4) apps get the fallback |
+| Generic WebKit shim | Forced | Modrinth App (flatpak) | Works, after its check (measured in the hidden session, offline); popups not checked |
+| Generic WebKit shim | Forced | Cinny, other GTK3 WebKitGTK 4.x and Tauri apps (host or flatpak) whose window is the web view | Untested: the same route, not run on another app; native widgets beside the view keep it opaque; WebKitGTK 6 (GTK4) apps get the fallback |
 | Qt Quick shim | Forced | Jellyfin Desktop | Works, after its check |
 | Colour-key shim | Forced | LocalSend, ArtCraft Launcher | Works, after its check |
 | Colour-key shim (GPU route) | Forced | VectorCraft | Works, after its check (measured on its welcome screen; a shape close to a key colour turns glass too) |
-| None | None | Steam, Chrome, Java, Tk, X11 apps of other toolkits, Electron flatpaks | Fallback: opaque by default, they follow the fallback mode |
+| None | None | Steam, Chrome, Java, Tk, X11 apps of other toolkits | Fallback: opaque by default, they follow the fallback mode |
 | None | None | Games, root GUIs, Qt flatpaks on the KDE runtime (Kate and Konsole excepted) | Opaque: in every fallback mode |
 
 Steam has no route and no switch in **Settings → Apps**: it shows *Fallback* and follows the fallback mode.

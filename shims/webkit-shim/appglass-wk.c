@@ -32,7 +32,8 @@
 // APPGLASS_* variable (its own, the hidden check's, the e2e's) and its own
 // LD_PRELOAD entry out of the environment: the UI process does all the work,
 // so no child (the WebKit helpers, anything the app runs) inherits the shim or
-// the paths; other LD_PRELOAD entries stay.
+// the paths; other LD_PRELOAD entries stay. With APPGLASS_WK_RELAY set (a
+// flatpak), a process without GTK keeps them all for the app it starts.
 #define _GNU_SOURCE
 #include <dlfcn.h>
 #include <stdio.h>
@@ -91,6 +92,10 @@ static void drop_preload(void) {
 }
 
 __attribute__((constructor)) static void appglass_wk_init(void) {
+    // APPGLASS_WK_RELAY (a flatpak's start, set by appglass-webkit): its command is often a
+    // script in /app/bin, so a process without GTK (the shell) leaves the environment as it is
+    // and the app it starts gets the shim; the first GTK process takes it out as below
+    if (env_find("APPGLASS_WK_RELAY") && !dlsym(RTLD_DEFAULT, "gtk_widget_get_toplevel")) return;
     char *d = take("APPGLASS_DEBUG"); g_dbg = d != NULL; free(d);
     g_css = take("APPGLASS_CSS"); g_js = take("APPGLASS_JS"); g_js_start = take("APPGLASS_JS_START");
     for (char **e = environ; e && *e; ) {   // the rest of APPGLASS_* (none is the app's)

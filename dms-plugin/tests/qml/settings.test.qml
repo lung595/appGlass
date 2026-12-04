@@ -458,15 +458,15 @@ Item {
                     t.press(root.find(p, "rail-apps"));
                     // an app with no route to pick from: on by default like any
                     // route, the switch saves only the switch, the row says why
-                    t.check("no routes listed", root.findAll(p, "route-md.example.Electron-", []).length, 0);
-                    t.check("no route list: the reason shows", root.find(p, "reason-md.example.Electron").text, "No route yet: stays on the fallback (Electron flatpak: the glass copy is for host apps (no route yet))");
+                    t.check("no routes listed", root.findAll(p, "route-org.example.Flutter-", []).length, 0);
+                    t.check("no route list: the reason shows", root.find(p, "reason-org.example.Flutter").text, "No route yet: stays on the fallback (family localsend does not list this app)");
                     root.saveMark = PluginService.saves.length;
-                    t.tap(root.find(p, "appToggle-md.example.Electron"));
-                    t.check("off: saves the switch only (no route)", root.saved("apps")["md.example.Electron"], {
+                    t.tap(root.find(p, "appToggle-org.example.Flutter"));
+                    t.check("off: saves the switch only (no route)", root.saved("apps")["org.example.Flutter"], {
                         "enabled": false
                     });
-                    t.tap(root.find(p, "appToggle-md.example.Electron"));
-                    t.check("on again", root.saved("apps")["md.example.Electron"], {
+                    t.tap(root.find(p, "appToggle-org.example.Flutter"));
+                    t.check("on again", root.saved("apps")["org.example.Flutter"], {
                         "enabled": true
                     });
                     // --- Pause: one write

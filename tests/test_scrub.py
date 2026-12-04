@@ -428,6 +428,25 @@ class WebkitShim(Tmp):
             self.assertEqual(e.get("KEEP"), "1", sh)
             self.assertEqual(e.get("PATH"), os.environ.get("PATH", os.defpath), sh)
 
+    def test_a_flatpak_launcher_script_passes_it_to_the_app(self):
+        # APPGLASS_WK_RELAY (appglass-webkit, a flatpak): a process without
+        # GTK (the flatpak's launcher script) keeps the shim for the app it
+        # starts; the first GTK process takes it out, so its children start plain
+        e = self.given(["bash", "-c", "cat /proc/self/environ; true"], APPGLASS_WK_RELAY="1")
+        self.assertIn("appglass-wk.so", e.get("LD_PRELOAD", ""))
+        self.assertEqual(e.get("APPGLASS_CSS"), "/x/glass.css")
+        app = os.path.join(self.dir, "gtkapp")
+        src = app + ".c"
+        with open(src, "w") as f:
+            f.write("#include <unistd.h>\nvoid *gtk_widget_get_toplevel(void *w) { return w; }\n"
+                    "int main(void) { execlp(\"cat\", \"cat\", \"/proc/self/environ\", (char *)0);"
+                    " return 1; }\n")
+        subprocess.run([GCC, "-rdynamic", "-o", app, src], check=True, capture_output=True,
+                       timeout=120)
+        e = self.given(["bash", "-c", app + "; true"], APPGLASS_WK_RELAY="1")
+        self.assertEqual(leaks(e), [])
+        self.assertEqual(e.get("KEEP"), "1")
+
     def test_other_preloads_stay(self):
         other = os.path.join(self.dir, "other.so")
         src = os.path.join(self.dir, "other.c")
@@ -555,7 +574,7 @@ class ElectronLoader(unittest.TestCase):
     def test_hook_before_the_app(self):
         with open(shim("electron-loader", "agl-loader.js")) as f:
             text = f.read()
-        hook = text.index("require('./agl-hook.js')")
+        hook = text.index("'./agl-hook.js')")
         self.assertLess(hook, text.index("require(main)"))
         self.assertLess(hook, text.index("import(require('url')"))
 

@@ -143,8 +143,17 @@ def extras(env, rec):
             out.append("discord " + hit.split(":")[0])
     if rec.get("toolkit") == "webkitgtk":
         # the webkit shim works inside WebKitGTK: its update is a new version
-        # of the app for the check, though the app's own files do not change
-        for ev in rec.get("evidence") or ():
+        # of the app for the check, though the app's own files do not change;
+        # a flatpak runs the WebKitGTK of its runtime, not the host's
+        rt = (rec.get("flatpak") or {}).get("runtime") if fid else None
+        for root in detect.flatpak_roots(env) if rt else ():
+            try:
+                out.append("runtime %s %s" % (rt, os.readlink(
+                    os.path.join(root, "runtime", rt, "active"))))
+                break
+            except OSError:
+                pass
+        for ev in () if fid else rec.get("evidence") or ():
             m = _WEBKIT_SO.match(ev)
             hit = _library(m.group(1)) if m else ""
             if hit:

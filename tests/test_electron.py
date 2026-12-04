@@ -1,8 +1,9 @@
-"""The generic Electron route (families/electron.py): any host Electron app
-(an AppImage, a directory install) is routed by toolkit, waits for its check,
-and runs from a user-owned copy whose app.asar is the appGlass loader
+"""The generic Electron route (families/electron.py): any Electron app (an
+AppImage, a directory install, a flatpak) is routed by toolkit, waits for its
+check, and runs from a user-owned copy whose app.asar is the appGlass loader
 (shims/electron-loader/agl-copy.py); the installed app is never changed. An
-AppImage is read as bytes (appglass/squashfs.py), never run, to find it."""
+AppImage is read as bytes (appglass/squashfs.py), never run, to find it. A
+flatpak's copy runs as its /app (flatpak run --app-path)."""
 
 import importlib.util
 import json
@@ -49,6 +50,26 @@ def lib_dir(root):
     d = os.path.join(root, "lib")
     for n, (a, s) in electron.FILES.items():
         _w(os.path.join(d, n), shims.source(a, s))
+    _w(os.path.join(d, "electron-vscode.css.tmpl"), "a { opacity: {{content}} {{bar_over}} }\n")
+    return d
+
+
+def deploy(root, folder=False):
+    """A flatpak deploy: metadata, files/ (its /app) with an Electron app in
+    files/Thing (an asar), or a VS Code-shaped folder app in files/vscode."""
+    d = os.path.join(root, "inst", "app", "org.x.Thing", "x86_64", "stable", "abc123")
+    _w(os.path.join(d, "metadata"), "[Application]\nname=org.x.Thing\n")
+    _w(os.path.join(d, "files", "bin", "thing"), "#!/bin/sh\nexec /app/Thing/thing \"$@\"\n", 0o755)
+    if folder:
+        app = os.path.join(d, "files", "vscode", "resources", "app")
+        _w(os.path.join(app, "package.json"), json.dumps(
+            {"name": "Code", "version": "1.0.0", "type": "module", "main": "./out/main.js"}))
+        _w(os.path.join(app, "out", "main.js"), "export {}\n")
+        _w(os.path.join(app, "out", "vs", "workbench", "w.js"), "x\n")
+        _w(os.path.join(d, "files", "vscode", "code"), elf(["libc.so.6"]), 0o755)
+    else:
+        app_dir(os.path.join(d, "files"))
+        os.rename(os.path.join(d, "files", "opt", "Thing"), os.path.join(d, "files", "Thing"))
     return d
 
 
@@ -179,7 +200,8 @@ class Route(unittest.TestCase):
         sh = _w(os.path.join(self.d, "bin", "thing"), "#!/bin/sh\nexec %s/thing\n" % d, 0o755)
         self.assertIn("not a file of the app's folder",
                       electron.accepts(rec(path=self.launcher(sh))))
-        self.assertIn("flatpak", electron.accepts(rec(flatpak={"installation": "system"})))
+        # a flatpak: its copy runs as its /app (flatpak run --app-path)
+        self.assertIsNone(electron.accepts(rec(flatpak={"installation": "system"})))
         self.assertIn("starts nothing", electron.accepts(rec(path=self.launcher("/nonexistent/x"))))
 
     def test_resolve_by_toolkit(self):
@@ -291,6 +313,61 @@ class Copy(unittest.TestCase):
         self.assertEqual(r.returncode, 1)
         self.assertIn("no resources/app.asar", r.stderr)
 
+    def test_a_flatpak(self):
+        """A flatpak's files/ (its /app) is copied whole; the copy's root is
+        what the wrapper hands flatpak run --app-path."""
+        d = deploy(self.d)
+        before = Sandbox.tree_hash(None, d)
+        files = os.path.join(d, "files")
+        run, image = agl.ensure(self.store, files, self.lib)
+        self.assertIsNone(image)
+        self.assertEqual(os.path.dirname(run), self.store)
+        self.assertTrue(os.path.isfile(os.path.join(run, "bin", "thing")))
+        res = os.path.join(run, "Thing", "resources")
+        self.assertEqual(agl.asar_file(os.path.join(res, "_app.asar"), "main.js"), b"console.log(1)")
+        self.assertEqual(json.loads(agl.asar_file(os.path.join(res, "app.asar"),
+                                                  "package.json"))["main"], "agl-loader.js")
+        self.assertFalse(agl.is_vscode(self.store, run))
+        self.assertEqual(Sandbox.tree_hash(None, d), before)
+        self.assertEqual(agl.ensure(self.store, files, self.lib)[0], run)
+
+    def test_a_folder_app_keeps_its_folder(self):
+        """VS Code: resources/app with no asar, whose own scripts name files
+        in it (bin/code runs resources/app/out/cli.js): the loader goes into
+        the folder as its main (.cjs: the package is an ES module)."""
+        d = deploy(self.d, folder=True)
+        before = Sandbox.tree_hash(None, d)
+        run, _ = agl.ensure(self.store, os.path.join(d, "files"), self.lib)
+        app = os.path.join(run, "vscode", "resources", "app")
+        with open(os.path.join(app, "package.json")) as f:
+            pkg = json.load(f)
+        self.assertEqual((pkg["main"], pkg["aglMain"], pkg["type"]),
+                         ("agl-loader.cjs", "./out/main.js", "module"))
+        for n in agl.LOADER:
+            with open(os.path.join(app, n[:-3] + ".cjs"), "rb") as f:
+                self.assertEqual(f.read(), shims.source(*electron.FILES[n]))
+        self.assertFalse(os.path.exists(os.path.join(app, "..", "app.asar")))
+        self.assertTrue(agl.is_vscode(self.store, run))
+        self.assertEqual(Sandbox.tree_hash(None, d), before)
+        r = subprocess.run(["python3", "-I", agl.__file__, self.store, os.path.join(d, "files"),
+                            self.lib], capture_output=True, text=True)
+        self.assertEqual(r.stdout.splitlines(), [run, "vscode"])
+
+    def test_a_copy_a_flatpak_runs_as_its_app_is_in_use(self):
+        """Inside the sandbox the executable is /app/...: the flatpak
+        instance's info names the copy (app-path), its pid file the bwrap."""
+        d = deploy(self.d)
+        run, _ = agl.ensure(self.store, os.path.join(d, "files"), self.lib)
+        rt = os.path.join(self.d, "rt")
+        inst = os.path.join(rt, ".flatpak", "123")
+        _w(os.path.join(inst, "info"), "[Instance]\napp-path=%s\noriginal-app-path=%s\n"
+           % (run, os.path.join(d, "files")))
+        _w(os.path.join(inst, "pid"), str(os.getpid()))
+        self.assertTrue(agl.in_use(run, rt=rt))
+        self.assertFalse(agl.in_use(os.path.join(d, "files", "Thing"), rt=rt))
+        _w(os.path.join(inst, "pid"), "999999999")
+        self.assertFalse(agl.in_use(run, rt=rt))
+
     def test_an_appimage(self):
         """An AppImage is unpacked by its own runtime (--appimage-extract):
         here a stand-in script that writes the tree an Electron AppImage has."""
@@ -316,6 +393,62 @@ class Copy(unittest.TestCase):
         self.assertEqual(json.loads(agl.asar_file(os.path.join(res, "app.asar"),
                                                   "package.json"))["main"], "agl-loader.js")
         self.assertFalse([n for n in os.listdir(self.store) if n.startswith(".tmp-")])
+
+
+class Wrapper(unittest.TestCase):
+    """appglass-electron on a flatpak: the copy of its deploy runs as its
+    /app, the lib dir and the hook's variables for that run only."""
+
+    def setUp(self):
+        self.d = tempfile.mkdtemp(prefix="agl-ew-")
+        self.addCleanup(shutil.rmtree, self.d)
+        self.home = os.path.join(self.d, "home")
+        self.lib = os.path.join(self.home, ".local", "lib", "appglass", "electron")
+        os.makedirs(os.path.dirname(self.lib))
+        os.rename(lib_dir(self.d), self.lib)
+        self.store = os.path.join(self.d, "store")
+        self.w = os.path.join(self.d, "appglass-electron")
+        _w(self.w, shims.source("electron-loader", "appglass-electron").decode()
+           .replace("@APPGLASS@", "/bin/false"), 0o755)
+
+    def run_w(self, dep, *argv):
+        fp = _w(os.path.join(self.d, "bin", "flatpak"),
+                "#!/bin/sh\n[ \"$1\" = info ] && { [ \"$3\" = org.x.Thing ] && echo '%s'; exit; }\n"
+                "printf '%%s|' \"$@\"\n" % dep, 0o755)
+        env = {"PATH": "/usr/bin:/bin", "HOME": self.home, "APPGLASS_ELECTRON_STORE": self.store,
+               "XDG_STATE_HOME": os.path.join(self.d, "st")}
+        return subprocess.run(["sh", self.w, "k", fp] + list(argv), env=env, capture_output=True,
+                              text=True, timeout=60)
+
+    def test_a_flatpak_runs_its_copy_as_its_app(self):
+        if not shutil.which("jq"):
+            self.skipTest("no jq")
+        r = self.run_w(deploy(self.d), "run", "--command=thing", "org.x.Thing", "a b")
+        out = r.stdout.split("|")
+        self.assertEqual(out[0], "run", r.stderr)
+        copy = out[1].split("=", 1)[1]
+        self.assertEqual(os.path.dirname(copy), os.path.join(self.store, "k"))
+        self.assertTrue(os.path.isfile(os.path.join(copy, "Thing", "resources", "_app.asar")))
+        self.assertEqual(out[2:], ["--filesystem=%s:ro" % self.lib,
+                                   "--env=AGL_CSS=%s/electron-glass.css" % self.lib,
+                                   "--env=AGL_JS=%s/electron-glass.js" % self.lib,
+                                   "--command=thing", "org.x.Thing", "a b", ""])
+
+    def test_a_vscode_build_gets_its_stylesheet(self):
+        if not shutil.which("jq"):
+            self.skipTest("no jq")
+        r = self.run_w(deploy(self.d, folder=True), "run", "org.x.Thing")
+        out = r.stdout.split("|")
+        self.assertEqual(out[2:], ["--filesystem=%s:ro" % self.lib,
+                                   "--env=AGL_CSS=%s/electron-vscode.css" % self.lib,
+                                   "org.x.Thing", ""], r.stderr)
+        with open(os.path.join(self.lib, "electron-vscode.css")) as f:
+            self.assertEqual(f.read(), "a { opacity: 0.6 0.125 }\n")
+
+    def test_no_such_flatpak_starts_it_plain(self):
+        r = self.run_w(deploy(self.d), "run", "org.x.Other")
+        self.assertEqual(r.stdout, "run|org.x.Other|")
+        self.assertIn("no flatpak 'org.x.Other' found", r.stderr)
 
 
 class Family(unittest.TestCase):
@@ -381,6 +514,24 @@ class Family(unittest.TestCase):
         home = verify.stage(a, r, run)
         self.assertEqual(verify.launcher_exec(a, r, home),
                          '%s/.local/bin/appglass-electron thing "%s/thing"' % (home, app))
+
+    def test_a_flatpak_gets_the_wrapper_and_remove_gives_it_back(self):
+        """An Electron flatpak switched on: the override of its exported
+        launcher starts its own flatpak run command through the wrapper; no
+        flatpak override is written, and remove gives every byte back."""
+        from fixtures.apps import World
+        self.sb.env.update(World(self.sb).build().env())
+        self.sb.write("appglass/settings.json",
+                      json.dumps({"apps": {"md.example.Electron": {"enabled": True}}}))
+        h0 = self.sb.tree_hash()
+        code, out, err = self.sb.run("apply", "--only", "electron")
+        self.assertEqual(code, 0, err)
+        w = os.path.join(self.sb.home, ".local", "bin", "appglass-electron")
+        with open(os.path.join(self.sb.data, "applications", "md.example.Electron.desktop")) as f:
+            self.assertIn("Exec=%s md.example.Electron /usr/bin/flatpak run " % w, f.read())
+        self.assertFalse(os.path.exists(os.path.join(self.sb.data, "flatpak", "overrides")))
+        self.assertEqual(self.sb.run("remove")[0], 0)
+        self.assertEqual(self.sb.tree_hash(), h0, self.sb.files())
 
     def test_waits_for_its_check_unless_switched_on(self):
         self.sb.write(os.path.join("applications", "thing.desktop"),

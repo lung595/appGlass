@@ -293,6 +293,40 @@
    "evidence": "tests/test_electron.py, docs/routes.md#any-electron-app-generic-electron-loader"
   },
   {
+   "app": "Signal 8.37 (flatpak)",
+   "toolkit": "Electron",
+   "family": "electron",
+   "route": "electron-loader: the copy is made of the flatpak's files (its /app) and runs as its /app (flatpak run --app-path, the lib dir read only, for that run only: no flatpak override); on by default, live after its check. The check seeds an empty config.json (else the flatpak's launcher script asks about the password store in a zenity dialog)",
+   "tested": "here",
+   "result": "glass",
+   "reason": "measured in the hidden session (appglass-verify-run: no network, a throwaway HOME, level 0.60) through the wrapper, on its first screen (no account)",
+   "evidence": "tests/test_electron.py, docs/routes.md#any-electron-app-generic-electron-loader",
+   "measured": {
+    "bg": 153,
+    "share": 0.947,
+    "text": 21438,
+    "popup": null,
+    "result": "PASS"
+   }
+  },
+  {
+   "app": "VS Code 1.149 (flatpak)",
+   "toolkit": "Electron",
+   "family": "electron",
+   "route": "electron-loader as a flatpak (the copy runs as its /app); a folder app (resources/app, no asar): the loader goes into the folder as its main; a VS Code build gets the vscodium family's stylesheet; on by default, live after its check",
+   "tested": "here",
+   "result": "glass",
+   "reason": "measured in the hidden session (appglass-verify-run: no network, a throwaway HOME, level 0.60) through the wrapper, on its first screen (its flatpak notice open in the editor). No settings.json block (the vscodium family writes one): the minimap and the terminal keep their theme colours, and the Copilot chat panel stays opaque",
+   "evidence": "tests/test_electron.py, docs/routes.md#any-electron-app-generic-electron-loader",
+   "measured": {
+    "bg": 153,
+    "share": 0.555,
+    "text": 129079,
+    "popup": null,
+    "result": "PASS"
+   }
+  },
+  {
    "app": "Jellyfin Desktop 2.0.0 (flatpak)",
    "toolkit": "Qt Quick + WebEngine",
    "family": "jellyfin",
@@ -328,6 +362,23 @@
    "tested": "earlier",
    "result": "glass",
    "evidence": "tests/e2e/webkit.sh, commit 7e67ea2"
+  },
+  {
+   "app": "Modrinth App 0.24.0 (flatpak)",
+   "toolkit": "Tauri / WebKitGTK",
+   "family": "webkit",
+   "route": "webkit-shim appglass-wk.so built on the host (it needs glibc 2.34, the rest by dlsym), handed in by flatpak run's options for that run only (no flatpak override), through the flatpak's launcher script (APPGLASS_WK_RELAY); on by default, live after its check",
+   "tested": "here",
+   "result": "glass",
+   "reason": "measured in the hidden session (appglass-verify-run: no network, a throwaway HOME, level 0.60) through the wrapper, on its first screen (offline: its error toasts and the auth banner stay opaque)",
+   "evidence": "tests/test_webkit.py, docs/routes.md#any-webkitgtk-app-generic-webkit-shim",
+   "measured": {
+    "bg": 153,
+    "share": 0.555,
+    "text": 96298,
+    "popup": null,
+    "result": "PASS"
+   }
   },
   {
    "app": "Discord + Vencord",
@@ -398,20 +449,20 @@
    "app": "Element",
    "toolkit": "Electron",
    "family": "electron",
-   "route": "electron-loader (generic: a host AppImage or directory install)",
+   "route": "electron-loader (generic: an AppImage, a directory install or a flatpak)",
    "tested": "probe",
    "result": "opaque",
-   "reason": "the B5b probe: fuses deny the inspector and NODE_OPTIONS; the generic electron-loader route takes a host install, not run on this app (an Electron flatpak keeps the fallback)",
+   "reason": "the B5b probe: fuses deny the inspector and NODE_OPTIONS; the generic electron-loader route takes it, not run on this app",
    "evidence": "b5b/results.json"
   },
   {
    "app": "Slack",
    "toolkit": "Electron",
    "family": "electron",
-   "route": "electron-loader (generic: a host AppImage or directory install)",
+   "route": "electron-loader (generic: an AppImage, a directory install or a flatpak)",
    "tested": "probe",
    "result": "opaque",
-   "reason": "the B5b probe: fuses deny the inspector and NODE_OPTIONS; the generic electron-loader route takes a host install, not run on this app (an Electron flatpak keeps the fallback)",
+   "reason": "the B5b probe: fuses deny the inspector and NODE_OPTIONS; the generic electron-loader route takes it, not run on this app",
    "evidence": "b5b/results.json"
   },
   {
@@ -437,11 +488,11 @@
   {
    "app": "Cinny",
    "toolkit": "Tauri / WebKitGTK",
-   "family": "-",
-   "route": "webkit-shim in a flatpak",
+   "family": "webkit",
+   "route": "webkit-shim (generic, as a flatpak)",
    "tested": "probe",
    "result": "partial",
-   "reason": "needs a flatpak variant of the Tauri family",
+   "reason": "the generic WebKit route takes WebKitGTK 4.x flatpaks, not run on this app",
    "evidence": "b5b/results.json"
   },
   {

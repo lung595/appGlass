@@ -41,7 +41,6 @@ class Accepts(unittest.TestCase):
         self.assertIsNone(webkit.accepts(rec()))
 
     def test_refusals(self):
-        self.assertIn("flatpak", webkit.accepts(rec(flatpak="org.x.Y")))
         self.assertIn("launcher of yours", webkit.accepts(rec(user_only=True)))
         self.assertIn("GTK4", webkit.accepts(rec(evidence=["links libwebkitgtk-6.0.so.4 -> webkitgtk"])))
         self.assertIn("libgtk-3", webkit.accepts(rec(evidence=["links libwebkit2gtk-4.1.so.0 -> webkitgtk"])))
@@ -57,6 +56,9 @@ class Accepts(unittest.TestCase):
             with open(bin_, "wb") as f:
                 f.write(b"\x7fELF" + b"\0" * 60)
             self.assertIn("launcher is a script", webkit.accepts(rec(exec=sh)))
+            # a flatpak's script (/app/bin) is fine: the shim passes through it
+            # (APPGLASS_WK_RELAY, set by the wrapper for a flatpak)
+            self.assertIsNone(webkit.accepts(rec(exec=sh, flatpak={"runtime": "org.gnome.Platform"})))
             self.assertIsNone(webkit.accepts(rec(exec=bin_)))
             self.assertIsNone(webkit.accepts(rec(exec=os.path.join(d, "gone"))))
 
@@ -119,7 +121,7 @@ class Accepts(unittest.TestCase):
                 "classes": {"root": "pkexec"}, "evidence": ["links libgtk-3.so.0 -> gtk3"]}
         self.assertEqual(adapters.routes(root, fams), [])
         self.assertEqual(adapters.routes(rec(classes={"root": "pkexec"}), fams), [])
-        self.assertNotIn("webkit-shim", adapters.routes(rec(flatpak="org.x.Y"), fams))
+        self.assertIn("webkit-shim", adapters.routes(rec(flatpak="org.x.Y"), fams))
         gtk3 = dict(root, classes={})
         self.assertEqual(adapters.routes(gtk3, fams), ["gtk3"])
 
@@ -266,6 +268,23 @@ class Fingerprint(unittest.TestCase):
     def test_no_library_found(self):
         os.unlink(self.so)
         self.assertEqual([e for e in self.extras(rec()) if e.startswith("webkitgtk ")], [])
+
+
+    def test_a_flatpak_counts_its_runtime_not_the_host_library(self):
+        rt = "org.gnome.Platform/x86_64/51"
+        d = os.path.join(self.lib, "fp", "runtime", rt)
+        os.makedirs(d)
+        os.symlink("abc123", os.path.join(d, "active"))
+        r = rec(names=["com.example.Web"], flatpak={"installation": "user", "runtime": rt})
+        self.env = core.Env({"HOME": self.lib, "PATH": "/usr/bin",
+                             "FLATPAK_USER_DIR": os.path.join(self.lib, "fp"),
+                             "FLATPAK_SYSTEM_DIR": os.path.join(self.lib, "none")})
+        x = self.extras(r)
+        self.assertIn("runtime %s abc123" % rt, x)
+        self.assertEqual([e for e in x if e.startswith("webkitgtk ")], [])
+        os.unlink(os.path.join(d, "active"))
+        os.symlink("def456", os.path.join(d, "active"))
+        self.assertNotEqual(self.extras(r), x)
 
 
 class Route(unittest.TestCase):
@@ -541,6 +560,25 @@ class Wrapper(unittest.TestCase):
 
     def test_usage(self):
         self.assertEqual(self.run_w("k").returncode, 2)
+
+    def test_a_flatpak_gets_the_shim_by_its_run_options(self):
+        """flatpak run gets the shim and its files for that run only (no
+        flatpak override); the host flatpak process itself is not preloaded."""
+        for f in ("appglass-wk.so", "webkit-glass.js"):
+            _w(os.path.join(self.lib, f), "x", 0o644)
+        with open(os.path.join(REPO, "shims/webkit-shim/webkit-glass.css.tmpl")) as f:
+            _w(os.path.join(self.lib, "webkit-glass.css.tmpl"), f.read(), 0o644)
+        d = self.sb.path("fpbin")
+        os.makedirs(d)
+        fp = os.path.join(d, "flatpak")
+        _w(fp, "#!/bin/sh\nprintf '%s|' \"$@\"; printf '%s' \"${LD_PRELOAD:-none}\"\n", 0o755)
+        r = self.run_w("k", fp, "run", "--command=app", "org.x.Y", "a b")
+        self.assertEqual(r.stdout.split("|"), [
+            "run", "--filesystem=%s:ro" % self.lib,
+            "--env=LD_PRELOAD=" + os.path.join(self.lib, "appglass-wk.so"),
+            "--env=APPGLASS_CSS=" + os.path.join(self.lib, "webkit-glass.css"),
+            "--env=APPGLASS_JS=" + os.path.join(self.lib, "webkit-glass.js"),
+            "--env=APPGLASS_WK_RELAY=1", "--command=app", "org.x.Y", "a b", "none"])
 
     def test_an_env_launcher_starts_the_app_itself(self):
         """Exec=env VAR=val app: the shim keeps itself out of the children of

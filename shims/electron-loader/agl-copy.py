@@ -8,17 +8,26 @@ touches the installed app: it keeps a user-owned copy of it in <store>/<key>/<si
 (sig: the app's files as stat sees them, and the loader's bytes), where
 resources/app.asar is renamed _app.asar and a loader asar (agl-loader.js,
 agl-hook.js, the app's own name) takes its place. An AppImage is unpacked
-with its own runtime (--appimage-extract); a directory install is copied
-with cp --reflink=auto (no extra space on btrfs or XFS). An update of the app
-is a new sig: a new copy, and the copies of that key no process runs from
-are deleted.
+with its own runtime (--appimage-extract); a directory install, or a
+flatpak's files (<command> is the deploy's files/ dir, the app's /app) are
+copied with cp --reflink=auto (no extra space on btrfs or XFS). An update of
+the app is a new sig: a new copy, and the copies of that key no process runs
+from are deleted.
+
+A folder app (resources/app with no asar: VS Code) keeps its folder, since
+its own scripts name files in it: its package.json's main becomes the loader,
+put in the folder as .cjs.
 
 Prints the command of the copy to run (an AppImage's AppRun, the same file
-of the directory install, or its Electron binary), then for an AppImage
-"appimage=<its path>" (APPIMAGE for its updater), exit 0; on any problem
-prints why on stderr and exits 1 (the wrapper then starts the plain app).
+of the directory install, or its Electron binary; for a flatpak the copy's
+root, run as its /app with flatpak run --app-path), then for an AppImage
+"appimage=<its path>" (APPIMAGE for its updater), then "vscode" for a VS
+Code build (out/vs/workbench in its folder: the wrapper gives it the VS Code
+stylesheet), exit 0; on any problem prints why on stderr and exits 1 (the
+wrapper then starts the plain app).
 """
 
+import glob
 import hashlib
 import json
 import os
@@ -46,6 +55,12 @@ def is_appimage(path):
     return head[:4] == b"\x7fELF" and head[8:11] == b"AI\x02"
 
 
+def is_flatpak(path):
+    """A flatpak deploy's files/ dir (the app's /app): metadata beside it."""
+    return os.path.isdir(path) and os.path.isfile(
+        os.path.join(os.path.dirname(os.path.realpath(path)), "metadata"))
+
+
 def electron_dir(path):
     """The directory holding resources/app.asar of the app that path (a
     binary or a script of a directory install, or a link to one) belongs
@@ -58,7 +73,8 @@ def electron_dir(path):
 
 
 def find_resources(root):
-    """The shallowest resources/ dir holding app.asar under root (depth 4)."""
+    """The shallowest resources/ dir holding app.asar (or a folder app,
+    app/package.json) under root (depth 4)."""
     best = None
     for dp, dns, fns in os.walk(root):
         depth = os.path.relpath(dp, root).count(os.sep)
@@ -66,7 +82,8 @@ def find_resources(root):
             dns[:] = []
             continue
         dns.sort()
-        if os.path.basename(dp) == "resources" and "app.asar" in fns:
+        if os.path.basename(dp) == "resources" and (
+                "app.asar" in fns or os.path.isfile(os.path.join(dp, "app", "package.json"))):
             if best is None or depth < best[0]:
                 best = (depth, dp)
     return best[1] if best else None
@@ -99,7 +116,8 @@ def _stat(p):
 def signature(source, kind, lib):
     """What a copy is made from: the app's files (stat only) and the loader's bytes."""
     h = hashlib.sha256()
-    if kind == "appimage":
+    if kind in ("appimage", "flatpak"):
+        # a flatpak update is a new deploy dir
         h.update(_stat(os.path.realpath(source)).encode())
     else:
         for rel in ("resources/app.asar", os.path.basename(biggest_elf(source) or "")):
@@ -162,6 +180,27 @@ def loader_asar(real_asar, lib):
     return asar_pack(files)
 
 
+def loader_folder(app, lib):
+    """A folder app's loader: package.json's main becomes agl-loader.cjs (the
+    app's own main kept as aglMain), the loader and the hook beside it as
+    .cjs (a "type": "module" package loads a .js as ESM)."""
+    p = os.path.join(app, "package.json")
+    try:
+        with open(p, encoding="utf-8") as f:
+            pkg = json.load(f)
+    except (OSError, ValueError) as e:
+        raise Refused("cannot read %s (%s)" % (p, e))
+    if not isinstance(pkg, dict):
+        raise Refused("%s is not an object" % p)
+    pkg["aglMain"] = pkg.get("main") or "index.js"
+    pkg["main"] = "agl-loader.cjs"
+    os.unlink(p)        # the copy's own file, written anew
+    with open(p, "w", encoding="utf-8") as f:
+        json.dump(pkg, f, indent=1)
+    for n in LOADER:
+        shutil.copyfile(os.path.join(lib, n), os.path.join(app, n[:-3] + ".cjs"))
+
+
 def unpack(source, kind, tmp):
     """The app's files under tmp: the AppImage's tree, or a copy of the dir."""
     if kind == "appimage":
@@ -189,6 +228,8 @@ def unpack(source, kind, tmp):
 
 def entry(root, kind, command, source):
     """The file of the copy to run in place of command."""
+    if kind == "flatpak":
+        return root
     if kind == "appimage":
         p = os.path.join(root, "AppRun")
         if os.path.isfile(p) and os.access(p, os.X_OK):
@@ -207,8 +248,10 @@ def entry(root, kind, command, source):
     return p
 
 
-def in_use(d, proc="/proc"):
-    """A process runs from d (its executable is in it)."""
+def in_use(d, proc="/proc", rt=None):
+    """A process runs from d (its executable is in it), or a flatpak instance
+    that runs d as its /app (its info names it as app-path; inside, the
+    executable is /app/...)."""
     d = os.path.realpath(d) + os.sep
     for pid in os.listdir(proc):
         if not pid.isdigit():
@@ -218,6 +261,17 @@ def in_use(d, proc="/proc"):
                 return True
         except OSError:
             continue
+    rt = os.environ.get("XDG_RUNTIME_DIR") if rt is None else rt
+    for info in glob.glob(os.path.join(rt or "/nonexistent", ".flatpak", "*", "info")):
+        try:
+            with open(info, encoding="utf-8", errors="replace") as f:
+                paths = [l.split("=", 1)[1].strip() for l in f if l.startswith("app-path=")]
+            with open(os.path.join(os.path.dirname(info), "pid")) as f:
+                alive = os.path.exists(os.path.join(proc, f.read().strip() or "x"))
+        except OSError:
+            continue
+        if alive and any((p + os.sep).startswith(d) for p in paths):
+            return True
     return False
 
 
@@ -246,6 +300,8 @@ def ensure(keydir, command, lib):
     """The copy of the app command starts (built when missing): the path to run."""
     if is_appimage(command):
         kind, source = "appimage", os.path.realpath(command)
+    elif is_flatpak(command):
+        kind, source = "flatpak", os.path.realpath(command)
     else:
         kind, source = "dir", electron_dir(command)
         if source is None:
@@ -261,16 +317,20 @@ def ensure(keydir, command, lib):
             res = find_resources(root)
             if res is None:
                 raise Refused("%s holds no resources/app.asar: not an Electron app" % source)
-            os.rename(os.path.join(res, "app.asar"), os.path.join(res, "_app.asar"))
-            if os.path.isdir(os.path.join(res, "app.asar.unpacked")):
-                os.rename(os.path.join(res, "app.asar.unpacked"),
-                          os.path.join(res, "_app.asar.unpacked"))
-            with open(os.path.join(res, "app.asar"), "wb") as f:
-                f.write(loader_asar(os.path.join(res, "_app.asar"), lib))
+            if os.path.isfile(os.path.join(res, "app.asar")):
+                os.rename(os.path.join(res, "app.asar"), os.path.join(res, "_app.asar"))
+                if os.path.isdir(os.path.join(res, "app.asar.unpacked")):
+                    os.rename(os.path.join(res, "app.asar.unpacked"),
+                              os.path.join(res, "_app.asar.unpacked"))
+                with open(os.path.join(res, "app.asar"), "wb") as f:
+                    f.write(loader_asar(os.path.join(res, "_app.asar"), lib))
+            else:
+                loader_folder(os.path.join(res, "app"), lib)
             run = entry(root, kind, command, source)
             with open(os.path.join(root, ".agl-copy.json"), "w") as f:
-                json.dump({"source": source, "kind": kind,
-                           "run": os.path.relpath(run, root)}, f)
+                json.dump({"source": source, "kind": kind, "run": os.path.relpath(run, root),
+                           "vscode": os.path.isdir(os.path.join(res, "app", "out", "vs",
+                                                                "workbench"))}, f)
             try:
                 os.rename(root, dest)
             except OSError:
@@ -279,9 +339,19 @@ def ensure(keydir, command, lib):
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
     with open(done) as f:
-        run = os.path.join(dest, json.load(f)["run"])
+        run = os.path.normpath(os.path.join(dest, json.load(f)["run"]))
     prune(keydir, sig)
     return run, (source if kind == "appimage" else None)
+
+
+def is_vscode(keydir, run):
+    """The copy run belongs to is a VS Code build (recorded when it was made)."""
+    dest = os.path.join(keydir, os.path.relpath(run, keydir).split(os.sep)[0])
+    try:
+        with open(os.path.join(dest, ".agl-copy.json")) as f:
+            return json.load(f).get("vscode") is True
+    except (OSError, ValueError):
+        return False
 
 
 def main(argv):
@@ -293,6 +363,8 @@ def main(argv):
         print(run)
         if image:
             print("appimage=%s" % image)
+        if is_vscode(argv[1], run):
+            print("vscode")
     except (Refused, OSError, ValueError) as e:
         print("appglass-electron: %s" % e, file=sys.stderr)
         return 1
