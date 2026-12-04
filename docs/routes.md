@@ -222,9 +222,10 @@ TODO(adapters): colour keys learned from a hidden capture, for apps with no hand
 
 With the default fallback ("Opaque", Settings > Fallback), these windows get `opacity 1.0`: opaque and sharp.
 
-- **Steam (the client window).** Steam stays opaque because no official way gives its window an alpha channel, and appglass does not inject code into Steam (its children are games). Two official routes were measured on the real client:
+- **Steam (the client window).** Steam stays opaque because no official way gives its window an alpha channel, and appglass does not inject code into Steam (its children are games). Three routes were measured on the real client:
   - the CEF flags for underlays, with the page background made transparent through the CEF debugger: the page was transparent, the window still alpha 255 everywhere, also with GPU compositing off;
   - Steam's GL composer option: the main window and menus always use Steam's system composer, which prints "transparent background not supported"; the GL composer is only used for toasts. With `-cef-disable-xcomposite-workaround` the window was still alpha 255 everywhere.
+  - a popup with the `Composited` flag (the GL composer, `SDL_WINDOW_TRANSPARENT`) and a transparent page through the debug port: still alpha 255, as the SDL window is a depth-24 X11 window and Steam never passes the SDL visual hint to `steamwebhelper` (details in [steam.md](steam.md)).
 
   Steam games are never touched either way.
 
