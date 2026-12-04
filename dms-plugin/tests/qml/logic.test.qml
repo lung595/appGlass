@@ -232,21 +232,22 @@ Item {
             }
         }, true).filter(r => r.key === "md.example.Electron")[0];
         t.check("no route: on says it stays on the fallback", [routeless.on, routeless.reason], [true, "No route yet: stays on the fallback (Electron flatpak: the glass copy is for host apps (no route yet))"]);
-        t.check("no route, off: the plain reason", byKey["md.example.Electron"].reason, "Electron flatpak: the glass copy is for host apps (no route yet)");
+        t.check("no route: on by default, like every route", [byKey["md.example.Electron"].on, byKey["md.example.Electron"].reason], [true, routeless.reason]);
         // its switch changes nothing on disk: one state, one label, on or off
         const routelessOff = Logic.appRows(status, {
             "md.example.Electron": {
                 "enabled": false
             }
         }, true).filter(r => r.key === "md.example.Electron")[0];
+        t.check("no route, off: the plain reason", routelessOff.reason, "Electron flatpak: the glass copy is for host apps (no route yet)");
         t.check("no route: the same label switched on, off or never", [routeless.statusLabel, routelessOff.statusLabel, byKey["md.example.Electron"].statusLabel], ["Fallback", "Fallback", "Fallback"]);
         // glass paused: every row says so, a routeless one too
         const pausedRows = {};
         for (const r of Logic.appRows(status, {}, false))
             pausedRows[r.key] = r;
         t.check("glass off: routeless rows paused too", ["md.example.Electron", "org.example.Flutter", "Alacritty", "discord"].map(k => pausedRows[k].statusLabel), ["Paused", "Paused", "Paused", "Paused"]);
-        // a switch that applies nothing (its family not installed), or an
-        // opt-in app off (its default): one label, whatever the toggle history
+        // a switch that applies nothing (its family not installed): one
+        // label, whatever the toggle history
         const label = (key, saved) => Logic.appRows(status, saved, true).filter(r => r.key === key)[0].statusLabel;
         t.check("family not installed: the same label on, off or never", [label("herdr-app", {}), label("herdr-app", {
                     "herdr-app": {
@@ -262,11 +263,24 @@ Item {
         const stale = JSON.parse(JSON.stringify(status));
         stale.apps.find(a => a.key === "discord").state = "stale";
         t.check("gate states", [label("discord", {}), Logic.appRows(stale, {}, true).filter(r => r.key === "discord")[0].statusLabel, label("Pinball", {})], ["Waiting for check", "Stale", "Game: never touched"]);
-        t.check("an opt-in app off: the same label switched off", [label("discord", {
+        // every route is on by default: off is the user's (paused, a mod
+        // one too); an app the engine left off by itself reads fallback
+        const unjudged = JSON.parse(JSON.stringify(status));
+        Object.assign(unjudged.apps.find(a => a.key === "discord"), {
+            "enabled": false,
+            "state": "opaque"
+        });
+        const cliOff = JSON.parse(JSON.stringify(status));
+        Object.assign(cliOff.apps.find(a => a.key === "discord"), {
+            "enabled": false,
+            "state": "off"
+        });
+        const labelOf = (st, key, saved) => Logic.appRows(st, saved, true).filter(r => r.key === key)[0].statusLabel;
+        t.check("a mod app switched off: paused", [label("discord", {
                     "discord": {
                         "enabled": false
                     }
-                }), label("discord", {
+                }), labelOf(cliOff, "discord", {}), labelOf(unjudged, "discord", {}), labelOf(unjudged, "discord", {
                     "discord": {
                         "enabled": false
                     }
@@ -274,7 +288,7 @@ Item {
                     "md.example.Electron": {
                         "enabled": false
                     }
-                })], ["Fallback", "Fallback", "Fallback"]);
+                })], ["Paused", "Paused", "Fallback", "Paused", "Fallback"]);
         // the saved choices win until the next status has them
         const saved = {
             "Alacritty": {
@@ -300,8 +314,6 @@ Item {
                         "name": "gtk3"
                     }]
             })], [true, false, true, false, true]);
-        t.check("the question in sentences", [Logic.routeText(Logic.routeInfo(status, "electron-hook")), Logic.riskText(Logic.routeInfo(status, "electron-hook"))], ["A main-process hook (NODE_OPTIONS when the fuse allows it) plus CSS.", "Medium. May break on app updates."]);
-        t.check("no why, no risk", [Logic.riskText(Logic.routeInfo(status, "webkit-shim")), Logic.riskText({}), Logic.routeText({})], ["Medium.", "", ""]);
         const off = {};
         for (const r of Logic.appRows(status, {}, false))
             off[r.key] = r;
@@ -316,7 +328,6 @@ Item {
                 "effective": "opaque"
             }), Logic.badge({})], ["Forced", "Fallback", "Opaque", "Fallback"]);
         t.check("no status, no rows", Logic.appRows(null, {}, true), []);
-        t.check("confirm for mod and forced only", ["mod", "forced", "native", "fallback", ""].map(Logic.needsConfirm), [true, true, false, false, false]);
         t.check("route info", [Logic.routeInfo(status, "electron-vencord").risk, Logic.routeInfo(status, "nope").tier], ["medium", ""]);
         t.check("withRoute", Logic.withRoute({
             "discord": {

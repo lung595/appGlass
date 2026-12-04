@@ -6,7 +6,7 @@ import "components/logic.js" as Logic
 
 // AppGlassSettings.qml: the rail, the search across every category, what it
 // shows from the daemon's shared status, what each widget saves, the app
-// switches and routes (with the confirm sheet for a mod or forced route),
+// switches and routes (no question: a mod or forced route is on at once),
 // the pause, the Advanced actions (a fake daemon records them). The page
 // runs no command.
 Item {
@@ -269,11 +269,11 @@ Item {
                     t.check("one switch per switchable row", toggles.filter(x => x.visible).length, Logic.appRows(root.status, {}, true).filter(r => r.switchable).length);
                     const alac = root.find(p, "appToggle-Alacritty");
                     t.tap(alac);
-                    t.check("a native app: no question, saved", [root.saved("apps"), alac.checked, root.shown("confirm-Alacritty")], [{
+                    t.check("a native app: saved", [root.saved("apps"), alac.checked], [{
                             "Alacritty": {
                                 "enabled": false
                             }
-                        }, false, false]);
+                        }, false]);
                     t.check("its status follows", root.find(p, "status-Alacritty").text, "Paused");
                     t.tap(alac);
                     t.check("and back", [root.saved("apps"), alac.checked], [{
@@ -286,43 +286,29 @@ Item {
                     const disc = root.find(p, "appToggle-discord");
                     t.check("discord auto", disc.checked, true);
                     t.tap(disc);
-                    t.check("off never asks", [root.shown("confirm-discord"), root.saved("apps").discord, disc.checked], [false, {
+                    t.check("off: saved", [root.saved("apps").discord, disc.checked, root.find(p, "status-discord").text], [{
                             "enabled": false
-                        }, false]);
-                    t.tap(disc);
-                    t.check("a mod route asks first", [root.shown("confirm-discord"), root.saved("apps").discord], [true, {
-                            "enabled": false
-                        }]);
-                    t.ok("the sheet says what it is", root.find(p, "confirm-discord").title.indexOf("electron-vencord (a mod)") > 0 && root.find(p, "confirm-discord").risk !== "");
-                    t.check("in sentences, the risk first", [root.find(p, "confirm-discord").text, root.find(p, "confirm-discord").risk], ["A Vencord theme with transparency (Discord).", "Medium. Client mods break Discord's terms of service."]);
-                    t.press(root.find(p, "confirm-discord-no"));
-                    t.check("cancel: nothing saved", [root.shown("confirm-discord"), root.saved("apps").discord, disc.checked], [false, {
-                            "enabled": false
-                        }, false]);
-                    // a route picked while off: saved, no question
+                        }, false, "Paused"]);
+                    // a route picked while off: saved
                     t.press(root.find(p, "route-discord-electron-hook"));
-                    t.check("route saved while off", [root.saved("apps").discord, root.shown("confirm-discord")], [{
-                            "enabled": false,
-                            "route": "electron-hook"
-                        }, false]);
+                    t.check("route saved while off", root.saved("apps").discord, {
+                        "enabled": false,
+                        "route": "electron-hook"
+                    });
                     t.check("the chip follows", [root.find(p, "route-discord-electron-hook").variant, root.find(p, "route-discord").text.indexOf("electron-hook · Forced")], ["tonal", 0]);
                     t.tap(disc);
-                    t.ok("forced asks too", root.find(p, "confirm-discord").title.indexOf("electron-hook (forced)") > 0);
-                    t.press(root.find(p, "confirm-discord-yes"));
-                    t.check("confirmed: on with its route", [root.saved("apps").discord, disc.checked, root.shown("confirm-discord")], [{
+                    t.check("a forced route: on at once, no question", [root.saved("apps").discord, disc.checked, root.find(p, "confirm-discord")], [{
                             "enabled": true,
                             "route": "electron-hook"
-                        }, true, false]);
-                    // on: picking the mod route asks; off needs nothing
+                        }, true, null]);
+                    // on: picking the mod route switches at once
                     t.press(root.find(p, "route-discord-electron-vencord"));
-                    t.check("a mod route while on asks", [root.shown("confirm-discord"), root.saved("apps").discord.route], [true, "electron-hook"]);
-                    t.press(root.find(p, "confirm-discord-yes"));
                     t.check("route switched", root.saved("apps").discord, {
                         "enabled": true,
                         "route": "electron-vencord"
                     });
                     t.tap(disc);
-                    t.check("turning off never asks", [root.saved("apps").discord.enabled, root.shown("confirm-discord")], [false, false]);
+                    t.check("turned off", root.saved("apps").discord.enabled, false);
                     // --- pause: saved, the master switch and the rows follow
                     t.press(root.find(p, "pauseButton"));
                 }
@@ -461,35 +447,27 @@ Item {
                     root.find(p, "searchField").accepted();
                     t.check("still disarmed back on its page", [root.shown("page-advanced"), root.shown("confirmUninstall")], [true, false]);
                     t.press(root.find(p, "rail-apps"));
-                    t.tap(root.find(p, "appToggle-discord"));        // auto -> off: no question
-                    t.tap(root.find(p, "appToggle-discord"));
-                    t.check("discord asks", root.shown("confirm-discord"), true);
-                    t.press(root.find(p, "rail-glass"));
-                    t.press(root.find(p, "rail-apps"));
-                    t.check("left and back: the app question is gone", root.shown("confirm-discord"), false);
-                    t.tap(root.find(p, "appToggle-discord"));
                     root.type("discord");
                 }
             },
             {
                 "run": () => {
                     const p = root.page;
-                    t.check("a search drops the app question too", [root.shown("app:discord"), root.shown("confirm-discord")], [true, false]);
+                    t.check("a search finds the app", root.shown("app:discord"), true);
                     root.type("");
                     t.press(root.find(p, "rail-apps"));
-                    // an app with no route to pick from: nothing forced is
-                    // offered, the switch saves only the switch, the row says why
+                    // an app with no route to pick from: on by default like any
+                    // route, the switch saves only the switch, the row says why
                     t.check("no routes listed", root.findAll(p, "route-md.example.Electron-", []).length, 0);
-                    t.check("no route list: the reason shows", root.find(p, "reason-md.example.Electron").text, "Electron flatpak: the glass copy is for host apps (no route yet)");
+                    t.check("no route list: the reason shows", root.find(p, "reason-md.example.Electron").text, "No route yet: stays on the fallback (Electron flatpak: the glass copy is for host apps (no route yet))");
                     root.saveMark = PluginService.saves.length;
                     t.tap(root.find(p, "appToggle-md.example.Electron"));
-                    t.check("a forced app with no route list does not ask", root.shown("confirm-md.example.Electron"), false);
-                    t.check("and saves the switch only (no route)", root.saved("apps")["md.example.Electron"], {
-                        "enabled": true
+                    t.check("off: saves the switch only (no route)", root.saved("apps")["md.example.Electron"], {
+                        "enabled": false
                     });
                     t.tap(root.find(p, "appToggle-md.example.Electron"));
-                    t.check("off again", root.saved("apps")["md.example.Electron"], {
-                        "enabled": false
+                    t.check("on again", root.saved("apps")["md.example.Electron"], {
+                        "enabled": true
                     });
                     // --- Pause: one write
                     root.saveMark = PluginService.saves.length;

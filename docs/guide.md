@@ -74,7 +74,7 @@ TODO(engine): `appglass pause` and `appglass resume` as CLI commands.
 
 ## Per-app switch
 
-In Settings > Apps, each app has its own switch, and a route choice when it has more than one. Forced and Mod routes are on by default; switched off, one asks before it turns on again.
+In Settings > Apps, each app has its own switch, and a route choice when it has more than one. Every route is on by default, Forced and Mod ones too; your off is kept, and turning one on again asks nothing.
 
 Off takes the app's files out only for a Forced or Mod app (Feishin, VSCodium, the other Electron apps such as Signal, Lian Li, the other WebKitGTK apps such as Kiri, LocalSend, ArtCraft, Jellyfin, Discord). For a Native app (Alacritty, the GTK3 and GTK4 apps, VLC, Obsidian, Herdr, Dux) the row shows Paused, but its glass files and its niri rule stay, so the app still opens with glass. With `fallback.mode` value too: it stays in the glass rule and gets no fallback opacity on top, as long as its glass files are there. To take them out, switch its whole family off with its family name (in [routes.md](routes.md)): `gtk3` covers both Solaar and nvidia-settings.
 

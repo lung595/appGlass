@@ -389,32 +389,6 @@ function showRoutes(row) {
     });
 }
 
-function _sentence(s) {
-    s = String(s || "").trim();
-    if (!s)
-        return "";
-    s = s.charAt(0).toUpperCase() + s.slice(1);
-    return /[.!?]$/.test(s) ? s : s + ".";
-}
-
-// The question before a mod or forced route: what it does, then its risk
-// ("Medium. May break on app updates.")
-function routeText(info) {
-    return _sentence(info && info.summary);
-}
-function riskText(info) {
-    var risk = info && info.risk ? String(info.risk) : "";
-    if (!risk)
-        return "";
-    var why = _sentence(info.why);
-    return risk.charAt(0).toUpperCase() + risk.slice(1) + "." + (why ? " " + why : "");
-}
-
-// Turning an app on with one of these routes asks first
-function needsConfirm(tier) {
-    return tier === "mod" || tier === "forced";
-}
-
 function _saved(saved, key) {
     var a = saved && typeof saved === "object" ? saved[key] : null;
     return a && typeof a === "object" ? a : {};
@@ -427,12 +401,13 @@ function _routeless(a) {
 }
 
 // glass | fallback | delegated | opaque | paused | conflict
-//   paused: glass is off for every app, or the user switched off an app
-//     that is on by default
+//   paused: glass is off for every app, or the user switched an app off
+//     (every route is on by default, a mod or forced one too)
 //   conflict: a hand-made file appglass does not own is in the way
 //   a row whose switch applies nothing (no route, or its family not
-//   installed) and an opt-in app (a mod or forced route) that is off, its
-//   default, read fallback: one state, one label, whatever the toggle history
+//   installed) reads fallback: one state, one label, whatever the toggle
+//   history; so does an app the engine left off by itself (a check that
+//   could not judge it, an app its family does not take)
 function _familyMissing(a, status) {
     var fams = status && status.families && typeof status.families === "object" ? status.families : {};
     var f = a.family ? fams[a.family] : null;
@@ -459,7 +434,7 @@ function appStatus(app, saved, glassOn, status) {
     var own = _saved(saved, a.key);
     var on = typeof own.enabled === "boolean" ? own.enabled : a.enabled;
     if (!on)
-        return needsConfirm(a.tier) ? "fallback" : "paused";
+        return own.enabled === false || a.state === "off" ? "paused" : "fallback";
     // an injected route waits for its check, a stale one for its re-check
     if (a.state === "waiting" || a.state === "stale")
         return a.state;

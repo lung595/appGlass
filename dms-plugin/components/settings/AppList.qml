@@ -7,10 +7,10 @@ import "../logic.js" as Logic
 // The apps of the last status, one row each: name, status, route and why,
 // a switch (none for delegated, excluded and game rows) and, when an app has
 // more than one route (or a saved one the status no longer lists), the
-// routes to pick from. Turning an app on with a mod or forced route, or
-// picking one while it is on, asks first (the sheet under the row); an app
-// with no route list has nothing to force, so its switch never asks. The rows only call the page (host.setApp, host.setRoute,
-// host.setAppRoute), which saves; the daemon syncs.
+// routes to pick from. Nothing asks: every route, a mod or forced one too,
+// is on by default and goes live once its hidden check passes. The rows
+// only call the page (host.setApp, host.setRoute), which saves; the daemon
+// syncs.
 Column {
     id: list
 
@@ -38,20 +38,6 @@ Column {
             "statusLabel": "",
             "conflicts": []
         })
-    // The question open: {key, route, tier}, or null; dropped as soon as
-    // the page changes (another category, a search)
-    property var pending: null
-
-    Connections {
-        target: list.view
-        function onCurrentChanged() {
-            list.pending = null;
-        }
-        function onQueryChanged() {
-            list.pending = null;
-        }
-    }
-
     spacing: Theme.spacingS
 
     function syncKeys() {
@@ -87,56 +73,15 @@ Column {
         return Theme.surfaceVariantText;
     }
 
-    // The tier of one of the row's routes; none when the status lists no
-    // route for the app (nothing to force: the engine keeps its fallback)
-    function tierOf(row, name) {
-        const r = row.routes.find(x => x.name === name);
-        return r ? r.tier : "";
-    }
-
-    // The switch: on with a mod or forced route asks first
     function toggle(row, on) {
-        const tier = list.tierOf(row, row.route);
-        if (on && Logic.needsConfirm(tier)) {
-            list.pending = {
-                "key": row.key,
-                "route": row.route,
-                "tier": tier
-            };
-            return;
-        }
-        list.pending = null;
         list.host.setApp(row.key, on);
     }
 
-    // A route chip: while the app is on, a mod or forced route asks first
+    // A route chip: the route in use already is written over only when the
+    // saved one is stale
     function choose(row, name) {
-        // the route in use already: only a stale saved one is written over
-        if (name === row.route) {
-            if (row.routeStale) {
-                list.pending = null;
-                list.host.setRoute(row.key, name);
-            }
-            return;
-        }
-        const tier = list.tierOf(row, name);
-        if (row.on && Logic.needsConfirm(tier)) {
-            list.pending = {
-                "key": row.key,
-                "route": name,
-                "tier": tier
-            };
-            return;
-        }
-        list.pending = null;
-        list.host.setRoute(row.key, name);
-    }
-
-    function confirm() {
-        const p = list.pending;
-        list.pending = null;
-        if (p)
-            list.host.setAppRoute(p.key, p.route, true);
+        if (name !== row.route || row.routeStale)
+            list.host.setRoute(row.key, name);
     }
 
     StyledText {
@@ -160,8 +105,6 @@ Column {
                 "key": row.key,
                 "name": row.key
             })
-            readonly property bool asking: list.pending !== null && list.pending.key === row.app.key
-            readonly property var asked: row.asking ? Logic.routeInfo(list.host.status, list.pending.route) : null
 
             objectName: "app:" + row.app.key
             width: list.width
@@ -277,17 +220,6 @@ Column {
                             onClicked: list.choose(row.app, modelData.name)
                         }
                     }
-                }
-
-                ConfirmSheet {
-                    objectName: "confirm-" + row.app.key
-                    open: row.asking
-                    title: row.asking ? "Turn on " + row.app.name + " with " + list.pending.route + " (" + (list.pending.tier === "mod" ? "a mod" : "forced") + ")?" : ""
-                    text: row.asked ? Logic.routeText(row.asked) : ""
-                    risk: row.asked ? Logic.riskText(row.asked) : ""
-                    confirmText: "Turn on"
-                    onConfirmed: list.confirm()
-                    onCancelled: list.pending = null
                 }
             }
         }
