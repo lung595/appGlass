@@ -227,25 +227,25 @@ Item {
         t.check("render: the reason says the route", [artRow.status, artRow.reason], ["glass", "family artcraft, renders on the CPU: no Vulkan headers (vulkan-headers)"]);
         // an app with no route at all: switched on it stays on the fallback, and says so
         const routeless = Logic.appRows(status, {
-            "org.example.Flutter": {
+            "org.example.FlutterEnv": {
                 "enabled": true
             }
-        }, true).filter(r => r.key === "org.example.Flutter")[0];
-        t.check("no route: on says it stays on the fallback", [routeless.on, routeless.reason], [true, "No route yet: stays on the fallback (family localsend does not list this app)"]);
-        t.check("no route: on by default, like every route", [byKey["org.example.Flutter"].on, byKey["org.example.Flutter"].reason], [true, routeless.reason]);
+        }, true).filter(r => r.key === "org.example.FlutterEnv")[0];
+        t.check("no route: on says it stays on the fallback", [routeless.on, routeless.reason], [true, "No route yet: stays on the fallback (the launcher runs env: the preload would not reach the app)"]);
+        t.check("no route: on by default, like every route", [byKey["org.example.FlutterEnv"].on, byKey["org.example.FlutterEnv"].reason], [true, routeless.reason]);
         // its switch changes nothing on disk: one state, one label, on or off
         const routelessOff = Logic.appRows(status, {
-            "org.example.Flutter": {
+            "org.example.FlutterEnv": {
                 "enabled": false
             }
-        }, true).filter(r => r.key === "org.example.Flutter")[0];
-        t.check("no route, off: the plain reason", routelessOff.reason, "family localsend does not list this app");
-        t.check("no route: the same label switched on, off or never", [routeless.statusLabel, routelessOff.statusLabel, byKey["org.example.Flutter"].statusLabel], ["Fallback", "Fallback", "Fallback"]);
+        }, true).filter(r => r.key === "org.example.FlutterEnv")[0];
+        t.check("no route, off: the plain reason", routelessOff.reason, "the launcher runs env: the preload would not reach the app");
+        t.check("no route: the same label switched on, off or never", [routeless.statusLabel, routelessOff.statusLabel, byKey["org.example.FlutterEnv"].statusLabel], ["Fallback", "Fallback", "Fallback"]);
         // glass paused: every row says so, a routeless one too
         const pausedRows = {};
         for (const r of Logic.appRows(status, {}, false))
             pausedRows[r.key] = r;
-        t.check("glass off: routeless rows paused too", ["md.example.Electron", "org.example.Flutter", "Alacritty", "discord"].map(k => pausedRows[k].statusLabel), ["Paused", "Paused", "Paused", "Paused"]);
+        t.check("glass off: routeless rows paused too", ["md.example.Electron", "org.example.FlutterEnv", "Alacritty", "discord"].map(k => pausedRows[k].statusLabel), ["Paused", "Paused", "Paused", "Paused"]);
         // a switch that applies nothing (its family not installed): one
         // label, whatever the toggle history
         const label = (key, saved) => Logic.appRows(status, saved, true).filter(r => r.key === key)[0].statusLabel;
@@ -284,8 +284,8 @@ Item {
                     "discord": {
                         "enabled": false
                     }
-                }), label("org.example.Flutter", {
-                    "org.example.Flutter": {
+                }), label("org.example.FlutterEnv", {
+                    "org.example.FlutterEnv": {
                         "enabled": false
                     }
                 })], ["Paused", "Paused", "Fallback", "Paused", "Fallback"]);

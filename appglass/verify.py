@@ -47,8 +47,9 @@ fail <key> [reason]
 keys <key> <mode>
     The colour keys of a ck-shim app as APPGLASS_KEYS wants them
     (hex:level,...), read from ~/.cache/appglass/keys/<key>/<fp>/<mode>.json
-    (seeded from the family's defaults). Nothing printed (exit 1) without
-    keys: the wrapper then starts the plain app.
+    (seeded from the family's defaults, or learned by the check: the
+    generic Flutter route). Nothing printed (exit 1) without keys: the
+    wrapper then starts the plain app.
 """
 
 import collections
@@ -68,7 +69,8 @@ EX_TEMPFAIL = 75
 BUDGET = 25 * 60       # seconds of checks per run, the rest stays queued
 RPM_LOCK = "/usr/lib/sysimage/rpm/.rpm.lock"
 RPM_WAIT = 10 * 60     # a package transaction: how long a check waits for its end
-APP_MAX = 90           # one app at most: staging, the 50 s session, the apply
+APP_MAX = 150          # one app at most: staging, the 50 s session (two when it learns its
+                       # colour keys), the apply
 STALE_RUN = 15 * 60    # an agv.* dir older than this is a killed run's
 WINDOW_WAIT = 10
 PREPARE_MAX = 360       # a family's verify_prepare (agl-copy unpacks in at most 300 s)
@@ -784,7 +786,27 @@ def install_term_handler():
 
 
 def run_harness(app, rec, level):
-    """{"result": pass|fail|unverifiable, "reason", "shot"}."""
+    """{"result": pass|fail|unverifiable, "reason", "shot"}. A family that
+    learns its colour keys (LEARN_KEYS: the generic Flutter route) and has
+    none yet for this app version and scheme: the first session runs the
+    plain app (the wrapper finds no keys), keylearn reads its shot, the
+    keys are stored and a second session with them is the one judged."""
+    env = app.env
+    fam = app.families.get(route_of(app, rec).get("family") or "")
+    p = keys_file(env, rec.get("key") or "", rec.get("fp"), app.palette.mode)
+    learn = bool(getattr(fam, "LEARN_KEYS", False)) and "/" not in (rec.get("key") or "/") \
+        and not os.path.isfile(p)
+    res = _harness(app, rec, level, learn)
+    keys = res.pop("learned", None)
+    if keys is None:
+        return res
+    if not keys:
+        return {"result": "fail", "reason": "no flat background colour to key in its window"}
+    engine._write(env, p, {"keys": [[k["rgb"], k["role"]] for k in keys], "source": "learned"})
+    return _harness(app, rec, level, False)
+
+
+def _harness(app, rec, level, learn):
     env = app.env
     # a family the hidden session cannot run faithfully says why up front
     skip = getattr(app.families.get(route_of(app, rec).get("family") or ""), "verify_skip", None)
@@ -893,6 +915,11 @@ def run_harness(app, rec, level):
             elif _log_has(app_log, SYSBUS_NEED):
                 why += ": it needs the system bus (the hidden check hides it)"
             return {"result": "unverifiable", "reason": why, "log": log[-400:]}
+        if learn:
+            # the plain window: its colour keys, not a verdict
+            from . import keylearn
+            w, h, px = keylearn.read_png(shot)
+            return {"result": "fail", "reason": "plain shot", "learned": keylearn.learn(px, w, h)}
         res = judge(env, shot, level, panes=verify_alphas(app, rec, level))
         seen = parse_window(log)[1]
         if seen:

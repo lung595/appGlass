@@ -155,7 +155,7 @@ Item {
                     t.check("header", [root.find(p, "headerStatus").text, root.find(p, "pauseButton").text], ["Glass on, 7 apps on glass", "Pause glass"]);
                     t.check("level shown, read only", root.find(p, "levelInfo").text, "Glass level: 60% (bars 65%), from the DMS window rule opacity");
                     t.check("no fade line (0.1.4)", root.find(p, "inactiveInfo"), null);
-                    t.check("summary", root.find(p, "summaryInfo").text, "Apps on glass: 1 delegated, 5 fallback, 7 glass, 1 opaque");
+                    t.check("summary", root.find(p, "summaryInfo").text, "Apps on glass: 1 delegated, 6 fallback, 7 glass, 1 opaque");
                     t.check("no error shown", root.find(p, "errorInfo").visible, false);
                     t.press(root.find(p, "rail-apps"));
                     t.check("apps open", [root.shown("page-apps"), root.shown("page-glass")], [true, false]);
@@ -262,7 +262,7 @@ Item {
                     // --- the app list
                     t.press(root.find(p, "rail-apps"));
                     const rows = root.findAll(p, "app:", []);
-                    t.check("one row per app, all shown", [rows.length, rows.filter(x => x.visible).length], [14, 14]);
+                    t.check("one row per app, all shown", [rows.length, rows.filter(x => x.visible).length], [15, 15]);
                     t.check("statuses", ["Alacritty", "vlc", "Pinball", "org.mozilla.firefox", "steam", "discord"].map(k => root.find(p, "status-" + k).text), ["Glass", "Conflict", "Game: never touched", "Delegated", "Fallback", "Waiting for check"]);
                     t.check("route shown", root.find(p, "route-Alacritty").text.indexOf("terminal · Native"), 0);
                     const toggles = root.findAll(p, "appToggle-", []);
@@ -458,15 +458,15 @@ Item {
                     t.press(root.find(p, "rail-apps"));
                     // an app with no route to pick from: on by default like any
                     // route, the switch saves only the switch, the row says why
-                    t.check("no routes listed", root.findAll(p, "route-org.example.Flutter-", []).length, 0);
-                    t.check("no route list: the reason shows", root.find(p, "reason-org.example.Flutter").text, "No route yet: stays on the fallback (family localsend does not list this app)");
+                    t.check("no routes listed", root.findAll(p, "route-org.example.FlutterEnv-", []).length, 0);
+                    t.check("no route list: the reason shows", root.find(p, "reason-org.example.FlutterEnv").text, "No route yet: stays on the fallback (the launcher runs env: the preload would not reach the app)");
                     root.saveMark = PluginService.saves.length;
-                    t.tap(root.find(p, "appToggle-org.example.Flutter"));
-                    t.check("off: saves the switch only (no route)", root.saved("apps")["org.example.Flutter"], {
+                    t.tap(root.find(p, "appToggle-org.example.FlutterEnv"));
+                    t.check("off: saves the switch only (no route)", root.saved("apps")["org.example.FlutterEnv"], {
                         "enabled": false
                     });
-                    t.tap(root.find(p, "appToggle-org.example.Flutter"));
-                    t.check("on again", root.saved("apps")["org.example.Flutter"], {
+                    t.tap(root.find(p, "appToggle-org.example.FlutterEnv"));
+                    t.check("on again", root.saved("apps")["org.example.FlutterEnv"], {
                         "enabled": true
                     });
                     // --- Pause: one write

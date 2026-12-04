@@ -34,5 +34,36 @@ class LocalSend(ShimCase, unittest.TestCase):
         self.assertEqual(r["effective"], "fallback")
 
 
+class LocalSendHost(ShimCase, unittest.TestCase):
+    """The host package (Fedora's localsend_app rpm, no flatpak): installed,
+    and its launcher starts the wrapper with the file arguments."""
+    FAMILY = "localsend"
+    KEY = "org.localsend.localsend_app"
+    SYSTEM = "org.localsend.localsend_app.host.desktop"
+    LAUNCHER = ".local/share/applications/org.localsend.localsend_app.desktop"
+    FILES = LocalSend.FILES
+    BINS = ("localsend_app",)
+    BUILDS = 1
+
+    def setUp(self):
+        super().setUp()
+        os.remove(self.w.launcher(self.SYSTEM, ""))
+        self.w.launcher("org.localsend.localsend_app.desktop", self.system)
+        self.before = self.w.sb.tree_hash()
+
+    def test_launcher_keeps_file_args(self):
+        self.enable()
+        self.apply()
+        text = self.w.sb.read(self.w.user(self.LAUNCHER))
+        self.assertEqual(re.findall(r"(?m)^Exec=(.*)$", text),
+                         [self.w.user(".local/bin/appglass-localsend") + " %U"])
+
+    def test_wrapper_starts_the_host_binary(self):
+        src = self.w.sb.read(os.path.join(os.path.dirname(__file__), "..", "shims", "ck-shim",
+                                          "appglass-localsend"))
+        self.assertIn('exec "$HOST" "$@"', src)
+        self.assertIn("command -v localsend_app", src)
+
+
 if __name__ == "__main__":
     unittest.main()

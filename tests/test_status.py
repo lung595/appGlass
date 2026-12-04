@@ -122,7 +122,8 @@ class Status(unittest.TestCase):
         # picked, it would only give the fallback
         self.assertEqual(apps["discord"]["routes"], ["electron-vencord"])
         self.assertEqual(apps["md.example.Electron"]["routes"], ["electron-loader"])
-        self.assertEqual(apps["org.example.Flutter"]["routes"], [])
+        # any Flutter app: the generic colour-key route (family flutter)
+        self.assertEqual(apps["org.example.Flutter"]["routes"], ["ck-shim"])
         # Steam has no route: opaque, no switch (docs/steam.md)
         self.assertEqual(apps["steam"]["routes"], [])
         self.assertEqual((apps["steam"]["adapter"], apps["steam"]["state"]), ("niri-fallback", "opaque"))

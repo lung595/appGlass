@@ -1,0 +1,35 @@
+#!/usr/bin/sh
+# appglass-flutter: start any Flutter app with a glass window.
+#   appglass-flutter <key> <command> [args...]      (the launcher overrides of the flutter family)
+# appglass-ck.so (LD_PRELOAD) colour-keys the app's own background colours to the DMS glass levels.
+# The keys are learned from the app's plain window by the hidden check (appglass verify), one set
+# per app version and colour scheme: none for the scheme in use, the plain app.
+# A flatpak (flatpak run ...): the lib dir read-only and the preload for that run only, no flatpak override.
+# APPGLASS_SCRUB (empty: nothing beyond the shim and its keys) keeps them out of what the app starts.
+# Undo: appglass remove --only flutter
+set -u
+LIB="$HOME/.local/lib/appglass/flutter"
+COLORS="${XDG_CACHE_HOME:-$HOME/.cache}/dms/dms-colors.json"
+[ $# -ge 2 ] || { echo "usage: appglass-flutter <key> <command> [args...]" >&2; exit 2; }
+AGKEY=$1; shift
+plain() { exec "$@"; }
+# the engine (appglass verify, launch-check): a plain/ marker means start the plain app
+case $AGKEY in */*|.*|'') plain "$@" ;; esac
+[ -e "${XDG_STATE_HOME:-$HOME/.local/state}/appglass/plain/$AGKEY" ] && plain "$@"
+[ -f "$LIB/appglass-ck.so" ] || { echo "appglass-flutter: shim missing, plain" >&2; plain "$@"; }
+# the scheme the app draws in (Flutter follows the system colour scheme), else DMS mode
+case "$(gsettings get org.gnome.desktop.interface color-scheme 2>/dev/null)" in
+    *prefer-dark*) mode=dark ;; *prefer-light*) mode=light ;;
+    *) mode=$(jq -r '.mode // "dark"' "$COLORS" 2>/dev/null) || mode=dark ;;
+esac
+# colour keys are data (~/.cache/appglass/keys/<app>/<version>/<mode>.json): none, no glass
+keys=$("@APPGLASS@" keys "$AGKEY" "$mode" 2>/dev/null) && [ -n "$keys" ] || plain "$@"
+# two launches with no window on this app version: the engine pauses the glass
+command -v setsid >/dev/null 2>&1 && setsid -f "@APPGLASS@" launch-check "$AGKEY" $$ \
+    >/dev/null 2>&1 </dev/null
+if [ "${1##*/}" = flatpak ] && [ "${2:-}" = run ]; then
+    f=$1; shift 2
+    exec "$f" run --filesystem="$LIB:ro" --env=LD_PRELOAD="$LIB/appglass-ck.so" \
+        --env=APPGLASS_KEYS="$keys" --env=APPGLASS_SCRUB= "$@"
+fi
+LD_PRELOAD="$LIB/appglass-ck.so" APPGLASS_KEYS="$keys" APPGLASS_SCRUB= exec "$@"

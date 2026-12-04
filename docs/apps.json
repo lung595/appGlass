@@ -139,11 +139,11 @@
   {
    "app": "Saber 1.37.1 (flatpak)",
    "toolkit": "Flutter",
-   "family": "-",
-   "route": "no family; measured with the ck-shim and keys from appglass.keylearn passed by hand: 232323:0.60, SNAP 0.2",
+   "family": "flutter",
+   "route": "generic flutter route: the ck-shim with the keys its check learns; measured before the family, with keys from appglass.keylearn passed by hand: 232323:0.60, SNAP 0.2 (the family runs the shim's default SNAP)",
    "tested": "here",
    "result": "partial",
-   "reason": "keys learned from one opaque capture match the hand keys (232323); no Saber family and no niri rule for com.adilhanney.saber yet; B5b: hovered rows inside its popups are keyed (5-11% of the popup)",
+   "reason": "keys learned from one opaque capture match the hand keys (232323); the family itself not run on Saber yet; B5b: hovered rows inside its popups are keyed (5-11% of the popup)",
    "evidence": "shots/adapters/saber-ck.json",
    "measured": {
     "bg": 153,
@@ -152,6 +152,16 @@
     "popup": null,
     "result": "PASS"
    }
+  },
+  {
+   "app": "COSMIC Camera 1.12.0 (flatpak)",
+   "toolkit": "iced / libcosmic",
+   "family": "-",
+   "route": "no route: the COSMIC theme is read only as COSMIC, goes translucent only with compositor blur, and the camera preview fills the window",
+   "tested": "earlier",
+   "result": "opaque",
+   "reason": "nested niri, throwaway HOME: frosted_windows and a translucent background container left it at alpha 255",
+   "evidence": "docs/flutter.md#cosmic-libcosmic-apps"
   },
   {
    "app": "Sublime Text 4215 (flatpak)",
@@ -336,10 +346,10 @@
    "evidence": "docs/routes.md#jellyfin-qt-quick-shim"
   },
   {
-   "app": "LocalSend 1.18.2 (flatpak)",
+   "app": "LocalSend 1.18.2 (flatpak and 1.19.0 host package)",
    "toolkit": "Flutter",
    "family": "localsend",
-   "route": "ck-shim colour keys; on by default, live after its check",
+   "route": "ck-shim colour keys (the host binary or the flatpak); on by default, live after its check",
    "tested": "earlier",
    "result": "glass",
    "evidence": "docs/routes.md#localsend-and-artcraft-colour-key-shim, docs/issue-dms.md#screenshots"

@@ -137,17 +137,15 @@ def desktop_quote(arg):
 def exec_to(text, wrapper_path, app_id=None, command=None):
     """Point every Exec= at wrapper_path, keeping the arguments after the
     app (flatpak: after app_id, with the @@ file-forwarding marks dropped;
-    host: after the command word)."""
+    host: after the command word; both given: whichever the line runs)."""
     def one(m):
         words = m.group(1).split()
-        if app_id is not None:
-            if app_id not in words:
-                return m.group(0)
+        if app_id is not None and app_id in words:
             rest = words[words.index(app_id) + 1:]
-        else:
-            if not words or os.path.basename(words[0]) != command:
-                return m.group(0)
+        elif command is not None and words and os.path.basename(words[0]) == command:
             rest = words[1:]
+        else:
+            return m.group(0)
         rest = [w for w in rest if w not in _FIELD]
         return "Exec=" + " ".join([desktop_quote(wrapper_path)] + rest)
     return re.sub(r"(?m)^Exec=(.*)$", one, text)

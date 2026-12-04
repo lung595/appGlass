@@ -30,7 +30,8 @@ The app lists below name the apps each family lists by hand. The GTK3, GTK4 and 
 | [WebKit shim](#lian-li-webkitgtk-shim) | Forced | `lianli` | Lian Li Linux | on, after its check |
 | [WebKit shim, generic](#any-webkitgtk-app-generic-webkit-shim) | Forced | `webkit` | Kiri, Modrinth App (flatpak), any other GTK3 WebKitGTK 4.x app, host or flatpak | on, after its check |
 | [Qt Quick shim](#jellyfin-qt-quick-shim) | Forced | `jellyfin` | Jellyfin Desktop | on, after its check |
-| [Colour-key shim](#localsend-and-artcraft-colour-key-shim) | Forced | `localsend`, `artcraft`, `vectorcraft` | LocalSend, VectorCraft (GPU route only), ArtCraft Launcher (GPU route through a Vulkan layer, else CPU route) | on, after its check |
+| [Colour-key shim](#localsend-and-artcraft-colour-key-shim) | Forced | `localsend`, `artcraft`, `vectorcraft` | LocalSend (host package or flatpak), VectorCraft (GPU route only), ArtCraft Launcher (GPU route through a Vulkan layer, else CPU route) | on, after its check |
+| [Colour-key shim, generic](#any-flutter-app-generic-colour-key-shim) | Forced | `flutter` | any other Flutter app (host or flatpak), keys learned by its check | on, after its check |
 | [Opaque](#opaque) | | | Steam, Chrome, games, everything else | |
 
 ## Terminals
@@ -203,7 +204,7 @@ TODO(engine): a `NODE_OPTIONS=--require` route needs no port and ranks first whe
 
 Flutter and egui apps draw everything themselves into one surface. The shim replaces the app's own background colours (known keys) with the same colour at the glass level, and leaves every other pixel, text included, untouched.
 
-- **Writes:** `appglass-ck.so` built with `gcc`, the wrapper (`appglass-localsend`, `appglass-artcraft`) and a launcher override. For LocalSend (flatpak) the lib folder is passed read-only for that run only, with no `flatpak override`. ArtCraft also gets the Vulkan layer `VK_LAYER_APPGLASS_glass` and its device probe in `~/.local/lib/appglass/artcraft/vk/` (nothing in the system or user Vulkan layer folders).
+- **Writes:** `appglass-ck.so` built with `gcc`, the wrapper (`appglass-localsend`, `appglass-artcraft`) and a launcher override. LocalSend is the host package (`localsend_app`, as Fedora, Arch and Debian ship it; the wrapper preloads the shim into it) or the flatpak (the lib folder passed read-only for that run only, with no `flatpak override`); both launchers have the id `org.localsend.localsend_app`, and the wrapper takes the host binary when there is one. ArtCraft also gets the Vulkan layer `VK_LAYER_APPGLASS_glass` and its device probe in `~/.local/lib/appglass/artcraft/vk/` (nothing in the system or user Vulkan layer folders).
 - **ArtCraft's routes:** the wrapper picks one at every start ([artcraft-gpu.md](artcraft-gpu.md#install-and-routes)):
 
   | Route | When | What it does |
@@ -214,13 +215,21 @@ Flutter and egui apps draw everything themselves into one surface. The shim repl
 
   `appglass status`, `doctor` and the plugin's app row say which route it takes and why.
 - **VectorCraft** (family `vectorcraft`, from the makers of ArtCraft, the same egui on wgpu) takes ArtCraft's GPU route with its own keys (its canvas and cards at the content level, its tool, panel and menu bars at the bar level), its own build of the shim and the layer in `~/.local/lib/appglass/vectorcraft/`, and the wrapper `appglass-vectorcraft`. It has no CPU route: with no layer, no Vulkan device that is not the CPU, or `APPGLASS_VECTORCRAFT=off`, it starts plain. It keeps its own dark theme whatever the system scheme says. It is a drawing app: a shape filled with a colour close to a key (a dark blue-grey) turns glass with the panels; the artboard is white by default.
-- **Measured:** LocalSend on the real desktop at 0.80: background 204, text 255. ArtCraft at 0.80 on the CPU route: background 204, text 255. VectorCraft 0.25.1 in the hidden session at 0.75: background 191 for 191 (94 % of the window), text opaque. ArtCraft 0.19.2 in the headless harness at 0.60, both routes: content 153, bar 166, text 255; scrolling costs about 25 times less CPU on the GPU route at 60 Hz ([artcraft-gpu.md](artcraft-gpu.md#the-installed-family-headless-harness)). See [flutter.md](flutter.md), [gpu.md](gpu.md) and the [issue draft](issue-dms.md#screenshots).
+- **Measured:** LocalSend on the real desktop at 0.80: background 204, text 255. The host package (Fedora, LocalSend 1.19.0) in a nested niri at 0.60 with the family's keys: content 153, sidebar 166, text 255 (its light sidebar is `e8f4f0` since 1.19, `e9efed` before; both are keys). ArtCraft at 0.80 on the CPU route: background 204, text 255. VectorCraft 0.25.1 in the hidden session at 0.75: background 191 for 191 (94 % of the window), text opaque. ArtCraft 0.19.2 in the headless harness at 0.60, both routes: content 153, bar 166, text 255; scrolling costs about 25 times less CPU on the GPU route at 60 Hz ([artcraft-gpu.md](artcraft-gpu.md#the-installed-family-headless-harness)). See [flutter.md](flutter.md), [gpu.md](gpu.md) and the [issue draft](issue-dms.md#screenshots).
 - **Limit:** the colour keys are per app and per light/dark theme. A colour that is not a key stays opaque: a miss fails safe, it never fades text.
 - **Keys:** the keys are data, one file per app version and dark or light mode (`~/.cache/appglass/keys/`), read by the wrapper through `appglass keys`, so an update or a theme flip needs no wrapper edit.
 - **Default:** on, live once its hidden check passes. Switch it off in Settings > Apps.
 - **Undo:** `appglass remove --only localsend,artcraft,vectorcraft`.
 
-TODO(adapters): colour keys learned from a hidden capture, for apps with no hand-made keys. The learner exists (`python3 -m appglass.keylearn`, measured by hand on Saber and Sublime Text in [apps.md](apps.md)), but no family uses learned keys yet.
+## Any Flutter app (generic colour-key shim)
+
+- **Who:** found by its toolkit: an app whose binary links `libflutter_linux_gtk.so` or ships `data/flutter_assets` (the Flutter Linux embedder), a host install or a flatpak. LocalSend keeps its own family. Refused, with the reason in `appglass status`: a launcher whose command is a script or `env` (the preload would not reach the app), a launcher of yours with no system one. Other toolkits the shim could key (egui, iced, winit, slint) have no generic route: they keep the fallback look ([COSMIC apps](flutter.md#cosmic-libcosmic-apps) included).
+- **Writes:** `appglass-ck.so` built with `gcc` in `~/.local/lib/appglass/flutter/`, the wrapper `~/.local/bin/appglass-flutter` and one launcher override per app (`Exec=appglass-flutter <key> <its Exec>`). A flatpak gets the lib folder read-only and the preload for that run only (`flatpak run --filesystem=...:ro --env=LD_PRELOAD=...`), no `flatpak override`.
+- **Keys:** no hand-made table fits every app, so the hidden check learns them. With no keys yet for the app version and the DMS scheme, it runs the app plain once, reads the plain shot with `appglass.keylearn` (the large flat colours of the window, at most 3; text, highlights and the window shadow are never keys), stores them in `~/.cache/appglass/keys/<key>/<version>/<mode>.json`, then runs the app with them; that second shot is the one judged. A window with no flat colour to key fails its check. The wrapper reads the scheme the app draws in (the system `color-scheme`, else the DMS mode): with no keys for it, the plain app.
+- **Measured:** LocalSend 1.19.0 (host) taken as any Flutter app, in a nested niri at 0.60: the learned keys `f4fbf8`, `e8f4f0` (light) and `0e1513` (dark), the wrapper started it with them: content 153, text 255, the check's judge PASS. No Flutter flatpak was installed to try the flatpak path live (it is the LocalSend flatpak's, tested by `tests/test_flutter.py`).
+- **Limit:** a learned sidebar or header is keyed at the content level unless it is a band along a window edge (then the bar level). Popups that share the background colour turn glass with it.
+- **Default:** on, live per app once its hidden check passes. Switch an app off in Settings > Apps.
+- **Undo:** `appglass remove --only flutter`. The next launch is the plain app.
 
 ## Opaque
 

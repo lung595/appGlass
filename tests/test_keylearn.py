@@ -88,6 +88,13 @@ class Learn(unittest.TestCase):
         c.rect(100, 100, 16, 16, CARD)          # 0.2 % of the window
         self.assertEqual([k["rgb"] for k in c.learn()], ["232323"])
 
+    def test_shadow_is_no_key(self):
+        """The CSD shadow around a window (transparent black) is never a key:
+        keying 000000 would fade black text."""
+        c = Canvas(400, 300, PAGE)
+        c.px[:4 * 400 * 40] = bytes(4 * 400 * 40)
+        self.assertEqual([k["rgb"] for k in c.learn()], ["232323"])
+
     def test_keys_arg(self):
         keys = [{"rgb": "232323", "role": "content", "share": 0.8},
                 {"rgb": "2c2c2c", "role": "bar", "share": 0.1}]

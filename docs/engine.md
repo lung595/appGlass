@@ -73,9 +73,9 @@ A launcher whose target is gone (an Exec that is not on `PATH`, an absolute path
 - **WebKitGTK 4.x on GTK3:** every such app, host or flatpak (Kiri and the other Tauri / wry apps, the Modrinth App flatpak), gets the WebKit shim launcher (family `webkit`); it loads code into the app, so it waits for its hidden check per app. A flatpak gets the shim by its `flatpak run` options, for that launch only. Lian Li keeps its own family. WebKitGTK 6 (GTK4): no route.
 - **Electron:** the per-app routes (Obsidian, Vencord for Discord, the Feishin and VSCodium inspector hook), and every other Electron app (an AppImage, a directory install or a flatpak) gets the Electron loader launcher (family `electron`): it runs a user-owned copy of the app whose `app.asar` is the appGlass loader (a flatpak's copy runs as its `/app`, `flatpak run --app-path`, for that launch only), so it waits for its hidden check per app.
 - **Chrome and Chromium browsers:** no route. Web content has no window alpha, so they stay opaque.
+- **Flutter:** every other Flutter app, host or flatpak, gets the colour-key shim launcher (family `flutter`); it loads code into the app, so it waits for its hidden check per app, and that check learns the app's colour keys first ([routes.md](routes.md#any-flutter-app-generic-colour-key-shim)). LocalSend keeps its own family.
+- **COSMIC (libcosmic) and the other iced, egui, winit and slint apps:** no route, the fallback look. A COSMIC flatpak (on the `com.system76.Cosmic.BaseApp` base) is classed iced. See [flutter.md](flutter.md#cosmic-libcosmic-apps) for why the COSMIC theme is no route on niri.
 - **Steam client (CEF):** no route, nothing injected. See [steam.md](steam.md) and [Limits](#limits).
-
-TODO(adapters): a ck-shim route with learned colour keys for apps that have no hand-made keys (see [routes.md](routes.md)).
 
 ## States you see
 

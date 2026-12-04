@@ -164,6 +164,11 @@ class World:
             "real/localsend_app": elf(["libflutter_linux_gtk.so", "libgtk-3.so.0"]),
             "real/lib/libflutter_linux_gtk.so": elf(["libgtk-3.so.0"]),
         })
+        # a Flutter app the generic route refuses (Exec= runs env): no route,
+        # its switch saves only the switch
+        self.exe("flenv", elf(["libflutter_linux_gtk.so", "libgtk-3.so.0"]))
+        self.app("org.example.FlutterEnv.desktop", "org.example.FlutterEnv",
+                 "env GDK_BACKEND=wayland %s/flenv" % self.bin)
         self.flatpak_app("md.example.Electron", "app.sh", {
             "bin/app.sh": "#!/bin/sh\nexec zypak-wrapper /app/main/electronapp \"$@\"\n",
             "main/electronapp": elf(["libgtk-3.so.0"], fuse_blob("43.8.9", "0100001")),

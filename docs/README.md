@@ -171,7 +171,7 @@ Research notes per toolkit, from before the shipped routes (what was tried and w
 - [webkit.md](webkit.md): Tauri / WebKitGTK (the generic WebKit shim route, Kiri, Lian Li Linux, GNOME Web)
 - [qtquick.md](qtquick.md): Quickshell / QtQuick (Dux Files, Dux Calendar, DMS windows)
 - [qt.md](qt.md): Qt Widgets / Qt Quick (VLC, Jellyfin, Kvantum, KDE apps)
-- [flutter.md](flutter.md): Flutter (LocalSend)
+- [flutter.md](flutter.md): Flutter (LocalSend, any Flutter app), COSMIC (libcosmic) apps
 - [gpu.md](gpu.md): gpui / egui (Herdr, ArtCraft Launcher, Zed)
 - POC: `bin/appglass` + `appglass/` (see the [DMS issue draft](issue-dms.md) and the tests in `tests/`)
 - [issue-dms.md](issue-dms.md): draft issue for DankMaterialShell (not posted)
