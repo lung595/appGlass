@@ -11,7 +11,7 @@ CategoryPage {
     StyledText {
         width: parent.width
         visible: !page.view.filtering
-        text: "Mod and Forced routes ask before they turn on."
+        text: "Every route is on by default; Mod and Forced ones go live once their hidden check passes."
         color: Theme.surfaceVariantText
         font.pixelSize: Theme.fontSizeSmall
     }
