@@ -143,9 +143,9 @@ The status chip on the right of the row tells you what the app has now:
 - **Glass**: the route is applied.
 - **Waiting for check**: a Forced or Mod route waits for its first hidden check. The app runs plain until then.
 - **Stale**: the app was updated, so its old check no longer counts. The app runs plain until the next check passes.
-- **Paused**: the glass is paused, or you switched a Native app off.
+- **Paused**: the glass is paused, or you switched an app off.
 - **Conflict**: a hand-made file that appGlass does not own is in the way.
-- **Fallback**: no route for this app, its family is not installed or skipped (a `~/.config/gtk-4.0/gtk.css` of your own without the glass import, Obsidian with no vault), the hidden check of a Forced or Mod app failed, its hidden check could not run (could not be checked), or you switched a Forced or Mod app off. It gets the fallback look from **Settings → Fallback**: opaque by default, translucent (text too), or the DMS opacity.
+- **Fallback**: no route for this app, its family is not installed or skipped (a `~/.config/gtk-4.0/gtk.css` of your own without the glass import, Obsidian with no vault), the hidden check of a Forced or Mod app failed, or its hidden check could not run (could not be checked). It gets the fallback look from **Settings → Fallback**: opaque by default, translucent (text too), or the DMS opacity.
 - **Opaque**: kept opaque on purpose, in every fallback mode. The window stays opaque and sharp.
 - **Game: never touched**: a game. Opaque, with blur off.
 - **Delegated**: owned by someone else: Firefox-family browsers belong to browserGlass. Windows DMS draws itself show as Delegated too. appGlass never touches them.

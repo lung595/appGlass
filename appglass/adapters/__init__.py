@@ -385,7 +385,7 @@ def resolve(rec, families, settings=None, gate=None):
             # routeless switch) it had before
             no, kw = OPAQUE, {}
             if getattr(f, "REFUSED_FALLBACK", False):
-                no, kw = FALLBACK, {"enabled": _settings.app_enabled(settings, key, a.TIER == NATIVE)}
+                no, kw = FALLBACK, {"enabled": _settings.app_enabled(settings, key, True)}
             if why:
                 return out(a.NAME, no, why, state="opaque", **kw) | {"implemented": False}
             if not _strong(rec):
@@ -444,8 +444,8 @@ def resolve(rec, families, settings=None, gate=None):
     if a is None:
         return out("niri-fallback", FALLBACK, NO_ROUTE.get(rec.get("toolkit")) or
                    "no adapter for toolkit %s" % rec.get("toolkit", "unknown"))
-    default_on = a.TIER == NATIVE
-    on = _settings.app_enabled(settings, key, default_on)
+    # every tier is on by default (a Forced or Mod route too): off is the user's
+    on = _settings.app_enabled(settings, key, True)
     if rec.get("toolkit") in NO_ROUTE and not a.implemented:
         # the niri fallback still applies (fallback.mode value fades it whole)
         return out(a.NAME, FALLBACK, NO_ROUTE[rec["toolkit"]], enabled=on,
@@ -455,6 +455,6 @@ def resolve(rec, families, settings=None, gate=None):
         return out(a.NAME, FALLBACK, "family %s does not list this app" % a.FAMILY,
                    enabled=on, state="opaque") | {"implemented": False}
     if not on:
-        return out(a.NAME, FALLBACK, "%s adapter, off until enabled (risk %s)"
+        return out(a.NAME, FALLBACK, "%s adapter, off in settings (risk %s)"
                    % (a.TIER, a.RISK), enabled=False)
     return out(a.NAME, FALLBACK, "adapter %s not implemented yet" % a.NAME, enabled=True)

@@ -82,9 +82,6 @@ PluginSettings {
     function setRoute(key, route) {
         root.saveApps(Logic.withRoute(root.savedApps, key, route));
     }
-    function setAppRoute(key, route, on) {
-        root.saveApps(Logic.withApp(Logic.withRoute(root.savedApps, key, route), key, on));
-    }
     // the level follows the DMS window rule again (the daemon syncs it)
     function followDms() {
         root.saveValue("levels", {
