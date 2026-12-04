@@ -5,7 +5,8 @@ renderers), the ck-shim keys the background colours to the glass levels.
 Hand-made key tables go stale with every theme, so the keys are learned
 from one opaque capture of the window (engine spec 1.6):
 
-1. the RGB colour of each cell of a 4 px grid;
+1. the RGB colour of each opaque cell of a 4 px grid (the window shadow,
+   transparent, is never a key);
 2. a colour counts only by its large connected areas: grid cells whose four
    neighbours have the same colour (interior cells), in 4-connected
    components of at least MIN_COMPONENT cells;
@@ -111,7 +112,7 @@ def _grid(px, w, h, step):
     cells = []
     for y in ys:
         base = y * w
-        cells.append([px[4 * (base + x):4 * (base + x) + 3] for x in xs])
+        cells.append([px[4 * (base + x):4 * (base + x) + 4] for x in xs])
     return cells, len(xs), len(ys)
 
 
@@ -134,8 +135,9 @@ def learn(px, w, h, step=STEP, max_keys=MAX_KEYS, min_share=MIN_SHARE):
                 interior[y][x] = True
                 inner[c] = inner.get(c, 0) + 1
     floor = min_share * total
+    # a translucent cell (the CSD shadow around the window) is no surface
     cands = [c for c, n in inner.items()
-             if n >= floor and n >= MIN_INTERIOR * count[c]]   # text: mostly edges
+             if c[3] == 255 and n >= floor and n >= MIN_INTERIOR * count[c]]   # text: mostly edges
     seen = [[False] * gw for _ in range(gh)]
     found = []
     for c in cands:
@@ -162,7 +164,7 @@ def learn(px, w, h, step=STEP, max_keys=MAX_KEYS, min_share=MIN_SHARE):
         area = sum(k[0] for k in comps)
         if area < floor:
             continue
-        found.append({"rgb": "%02x%02x%02x" % tuple(c), "share": round(area / total, 4),
+        found.append({"rgb": "%02x%02x%02x" % tuple(c[:3]), "share": round(area / total, 4),
                       "role": "bar" if _band(max(comps), gw, gh) else "content"})
     found.sort(key=lambda k: -k["share"])
     if found:

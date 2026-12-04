@@ -2,7 +2,7 @@
 
 > **Research notes.** This page records what was tried before appglass shipped its routes, and the findings behind them. What appglass does today for each app is in [routes.md](routes.md); where the two disagree, routes.md is current.
 
-No Flutter app gets real glass from Flutter itself. appglass gives LocalSend glass from outside, with its colour-key shim ([routes.md](routes.md#localsend-and-artcraft-colour-key-shim)). The rows below are from before that shim: without it, LocalSend stays on the global niri `opacity 0.60` fallback, where text fades along with the background.
+No Flutter app gets real glass from Flutter itself. appglass gives LocalSend glass from outside, with its colour-key shim ([routes.md](routes.md#localsend-and-artcraft-colour-key-shim)), and any other Flutter app the same shim with keys its hidden check learns ([routes.md](routes.md#any-flutter-app-generic-colour-key-shim)). The rows below are from before that shim: without it, LocalSend stays on the global niri `opacity 0.60` fallback, where text fades along with the background.
 You can still tint it with the DMS/matugen accent and force its dark theme, so the faded window keeps readable text and logos.
 
 ## Apps
@@ -127,3 +127,25 @@ strings <app>/lib/libapp.so | grep -c setBackgroundColor
 
   If nothing matches, it's a fallback app.
 - If an app does have built-in transparency, add an `opacity 1.0` niri rule on its app-id after the global "Glass blur" rule, as for other glass apps. This has not been tested for any Flutter app.
+
+## COSMIC (libcosmic) apps
+
+> **Research notes**, 2026-12, COSMIC Camera (`io.github.cosmic_utils.camera` 1.12.0, flatpak on `com.system76.Cosmic.BaseApp`), run in a nested niri 26.04 with a throwaway HOME. Result: no route. A COSMIC app is classed iced (detect: its flatpak base) and keeps the fallback look.
+
+libcosmic apps draw with iced (wgpu) and read the COSMIC theme through `cosmic-config`: `<config dir>/cosmic/com.system76.CosmicTheme.{Dark,Light}/v1/<key>`, one RON value per key, plus `com.system76.CosmicTheme.Mode/v1/is_dark`. In a flatpak the config dir is `$HOST_XDG_CONFIG_HOME`, else `$HOME/.config` (the camera's log: "Using HOME fallback for config"); its manifest asks for `xdg-config/cosmic:create`. The theme has `frosted_windows` (a blurred, translucent window background through the compositor's background-effect protocol) and a `background` container whose base colour could carry alpha.
+
+| # | Setup | Alpha | Observation |
+|---|---|---|---|
+| 1 | Baseline | 255 everywhere | Light theme, grey camera preview over most of the window |
+| 2 | `frosted_windows` = `true` (Dark and Light, v1 and v2), `is_dark` = `true` | 255 everywhere | No change at all: under niri (`XDG_CURRENT_DESKTOP` not COSMIC) libcosmic does not take the theme from cosmic-config |
+| 3 | Test 2 with `XDG_CURRENT_DESKTOP=COSMIC` | 255 (but the CSD shadow) | Dark theme read, still opaque: the window opened with `blur: false`, and blur (hence the transparent background) is only turned on once the compositor offers it |
+| 4 | A `background` container with base alpha 0.6 (palette `(red:, green:, blue:, alpha:)` form), `XDG_CURRENT_DESKTOP=COSMIC` | 255 | Parsed (no load error, the bars changed colour), the window stays opaque: the camera paints its own preview and bars over the whole window |
+
+Why it is no route:
+
+- **The theme is only read as COSMIC.** Faking `XDG_CURRENT_DESKTOP=COSMIC` for one launch changes more than the theme (portal and desktop choices), so appglass does not do it.
+- **Global or per app.** The theme path is shared by every libcosmic app (and a real COSMIC desktop). A per-app copy needs `HOST_XDG_CONFIG_HOME` pointed at another folder for that run, which moves the app's own cosmic-config settings with it.
+- **Translucency follows blur.** Even the COSMIC route (`frosted_windows`) only goes translucent when the compositor offers the background-effect protocol; not seen in the nested niri.
+- **The colour-key shim does not reach it.** iced draws with wgpu (Vulkan first); `appglass-ck.so` hooks EGL. The ArtCraft Vulkan layer would need keys per app, like VectorCraft's.
+- **The test app is a camera.** Most of COSMIC Camera's window is the camera preview, so even a working route would glass little of it. The check opened the webcam (`devices=all`): another reason not to run a COSMIC flatpak in a hidden check by default.
+

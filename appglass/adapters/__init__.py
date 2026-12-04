@@ -93,8 +93,9 @@ CATALOGUE = (
             "a preload that sets the QML window alpha (Jellyfin)",
             "video playback breaks until the shim re-shows mpv"),
     Adapter("ck-shim", FORCED, "high", ["flutter", "egui", "winit", "iced", "slint"],
-            ("localsend", "artcraft", "vectorcraft"),
-            "a colour-key EGL shim",
+            ("flutter", "localsend", "artcraft", "vectorcraft"),
+            "a colour-key EGL shim (any Flutter app: keys learned by the hidden check; "
+            "LocalSend, ArtCraft, VectorCraft their own)",
             "may force software rendering"),
     Adapter("obs-plugin", FORCED, "medium", [], None, "an OBS plugin plus theme"),
     Adapter("niri-fallback", FALLBACK, "none", [], None,
@@ -142,6 +143,9 @@ HAND_FILES = (
     (".local/bin/appglass-localsend", "ck-shim", "LocalSend launch wrapper"),
     (".local/lib/appglass/localsend/appglass-ck.so", "ck-shim", "the colour-key shim"),
     (".local/lib/appglass/localsend/appglass-ck.c", "ck-shim", "the colour-key shim source"),
+    # the generic Flutter route's build (a gcc build carries no marker)
+    (".local/lib/appglass/flutter/appglass-ck.so", "ck-shim",
+     "the colour-key shim (generic Flutter route)"),
     (".local/share/applications/ai.storyteller.artcraft-launcher.desktop", "ck-shim",
      "ArtCraft shim launcher"),
     (".local/bin/appglass-artcraft", "ck-shim", "ArtCraft launch wrapper"),

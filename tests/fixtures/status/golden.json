@@ -226,15 +226,16 @@
     },
     {
       "families": [
+        "flutter",
         "localsend",
         "artcraft",
         "vectorcraft"
       ],
-      "family": "localsend",
+      "family": "flutter",
       "implemented": true,
       "name": "ck-shim",
       "risk": "high",
-      "summary": "a colour-key EGL shim",
+      "summary": "a colour-key EGL shim (any Flutter app: keys learned by the hidden check; LocalSend, ArtCraft, VectorCraft their own)",
       "tier": "forced",
       "toolkits": [
         "flutter",
@@ -487,19 +488,21 @@
       ],
       "conflicts": [],
       "effective": "fallback",
-      "enabled": false,
-      "family": null,
-      "generic": false,
-      "implemented": false,
-      "injected": false,
+      "enabled": true,
+      "family": "flutter",
+      "generic": true,
+      "implemented": true,
+      "injected": true,
       "key": "org.example.Flutter",
       "name": "org.example.Flutter",
-      "reason": "family localsend does not list this app",
+      "reason": "waiting for a check (injected route)",
       "risk": "high",
       "route": null,
-      "routes": [],
+      "routes": [
+        "ck-shim"
+      ],
       "source": "desktop",
-      "state": "opaque",
+      "state": "waiting",
       "tier": "forced",
       "toolkit": "flutter"
     },
@@ -682,6 +685,11 @@
       "installed": false
     },
     "feishin": {
+      "applied": [],
+      "enabled": true,
+      "installed": false
+    },
+    "flutter": {
       "applied": [],
       "enabled": true,
       "installed": false
@@ -909,6 +917,14 @@
       "path": "~/.local/lib/appglass/localsend/appglass-ck.c",
       "status": "absent",
       "what": "the colour-key shim source"
+    },
+    {
+      "adapter": "ck-shim",
+      "implemented": true,
+      "owner": null,
+      "path": "~/.local/lib/appglass/flutter/appglass-ck.so",
+      "status": "absent",
+      "what": "the colour-key shim (generic Flutter route)"
     },
     {
       "adapter": "ck-shim",

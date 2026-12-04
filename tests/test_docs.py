@@ -985,6 +985,7 @@ class HiddenCheckNeeds(unittest.TestCase):
                    ("webkit-shim", "appglass-lianli"): "Lian Li",
                    ("webkit-shim", "appglass-webkit"): "WebKitGTK",
                    ("ck-shim", "appglass-localsend"): "LocalSend",
+                   ("ck-shim", "appglass-flutter"): "Flutter",
                    ("ck-shim", "appglass-artcraft"): "ArtCraft",
                    ("qtquick-shim", "gen-css.sh"): "Jellyfin"}
 

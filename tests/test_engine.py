@@ -1325,7 +1325,8 @@ class Heal(unittest.TestCase):
         self.assertEqual(code, 0, err)
         self.assertEqual(out.strip(), "0e1513:%s,1a2120:%s" % (lv["content"], lv["bar"]))
         code, out, err = self.w.run("keys", LS, "light")
-        self.assertEqual(out.strip(), "f4fbf8:%s,e9efed:%s" % (lv["content"], lv["bar"]))
+        self.assertEqual(out.strip(), "f4fbf8:%s,e9efed:%s,e8f4f0:%s"
+                         % (lv["content"], lv["bar"], lv["bar"]))
         fp = engine.record_for(core.App(self.sb.env, quiet=True), LS)["fp"]
         p = verify.keys_file(core.Env(self.sb.env), LS, fp, "dark")
         self.assertEqual(self.sb.json(p)["source"], "family defaults")

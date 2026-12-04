@@ -112,6 +112,8 @@ FLATPAK_BASES = (
     ("org.electronjs.Electron2.BaseApp", "electron"),
     ("org.chromium.Chromium.BaseApp", "chromium"),
     ("io.qt.qtwebengine.BaseApp", "qt-webengine"),
+    # libcosmic (COSMIC apps) draws with iced
+    ("com.system76.Cosmic.BaseApp", "iced"),
 )
 
 MAX_SCAN = 512 << 20
