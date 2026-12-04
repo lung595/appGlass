@@ -557,14 +557,14 @@
    }
   },
   {
-   "app": "LibreOffice",
+   "app": "LibreOffice 26.8.3 (Writer, Start Center; every module)",
    "toolkit": "VCL gtk3",
-   "family": "-",
-   "route": "gtk3 theme",
-   "tested": "probe",
+   "family": "gtk3",
+   "route": "AppGlass theme by launcher override of every libreoffice-*.desktop, found by its VCL gtk3 plugin (libvclplug_gtk3lo.so); one niri rule for every module (^libreoffice-[a-z]+$). Measured in a nested niri at 0.60",
+   "tested": "earlier",
    "result": "partial",
-   "reason": "VCL-painted surfaces (Start Center, toolbars, document) stay 255",
-   "evidence": "b5b/results.json"
+   "reason": "only the menubar is glass (Writer 153, Start Center 166); VCL paints the toolbars, sidebar, status bar, Start Center body and the area around the page opaque (255), the page white. The gtk4 plugin is 255 everywhere; the Qt plugins not installed",
+   "evidence": "docs/gtk3.md#libreoffice-vcl-gtk3-plugin"
   },
   {
    "app": "Inkscape",

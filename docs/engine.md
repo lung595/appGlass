@@ -67,7 +67,7 @@ A launcher whose target is gone (an Exec that is not on `PATH`, an absolute path
 
 ### Routes by toolkit
 
-- **GTK3:** every GTK3 app gets the `GTK_THEME=AppGlass` launcher override; a flatpak's also lends the theme folder to that run, read only.
+- **GTK3:** every GTK3 app gets the `GTK_THEME=AppGlass` launcher override; a flatpak's also lends the theme folder to that run, read only. LibreOffice counts as GTK3 when its VCL gtk3 plugin is installed: every module, the menubar glass and the rest opaque.
 - **Qt6 Widgets (host):** every app that needs `libQt6Widgets` and not Qt Quick gets `QT_STYLE_OVERRIDE=appglass`. An app that also links `libQt6Quick` or `libQt6Qml` is classed Qt Quick (its QML scene does not draw through a widget style) and keeps the fallback, unless it has its own route (Dux, Jellyfin).
 - **GTK4:** the global `gtk-4.0/gtk.css`. A GTK4 flatpak gets a launcher override that adds `--filesystem=xdg-config/gtk-4.0:ro` to that launch only. appglass never writes a persistent `flatpak override`.
 - **WebKitGTK 4.x on GTK3 (host):** every such app (Kiri and the other Tauri / wry apps) gets the WebKit shim launcher (family `webkit`); it loads code into the app, so it waits for its hidden check per app. Lian Li keeps its own family. WebKitGTK 6 (GTK4) and WebKitGTK flatpaks: no route.

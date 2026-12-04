@@ -88,6 +88,10 @@ DIR_MARKERS = (
     ("app.asar", "electron"), ("libcef.so", "cef"), ("libxul.so", "gecko"),
     ("omni.ja", "gecko"), ("lib/libflutter_linux_gtk.so", "flutter"),
     ("data/flutter_assets", "flutter"),
+    # LibreOffice (every module runs one soffice): its VCL gtk3 plugin, which
+    # it picks outside KDE. Only its native GTK widgets (the menubar, dialogs)
+    # take the AppGlass theme; the VCL-painted chrome stays opaque (docs/gtk3.md)
+    ("libvclplug_gtk3lo.so", "gtk3"),
 )
 
 # crate paths left in statically linked Rust GUIs; Go's build info
@@ -871,6 +875,12 @@ def detect_desktop(env, desktop_id, paths):
     # a later one (a binary name) may match other apps' windows. learn and
     # the check add the id a window really opens with (docs/engine.md)
     rec["app_ids"] = [_rx(n) for n in names[:1]]
+    if names and names[0].startswith("libreoffice-") and any(
+            "libvclplug_gtk3lo.so" in why for _, why, _ in pr.ev):
+        # one soffice draws every LibreOffice module, and its window changes
+        # module in place (Start Center, NoDisplay on Fedora, to Writer to
+        # Calc): the app-id follows, so every module's id goes with it
+        rec["app_ids"] = [r"^libreoffice-[a-z]+$"]
     rec["exec"] = pr.exec
     rec["toolkit"] = pr.best()
     rec["strong"] = any(t == rec["toolkit"] and not w for t, _, w in pr.ev)
