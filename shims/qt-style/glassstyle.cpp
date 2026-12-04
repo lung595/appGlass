@@ -13,6 +13,10 @@
 // XDG_CONFIG_DIRS (Kate's glass katerc) is taken out once the event loop runs.
 // Opaque-paint widgets (WA_OpaquePaintEvent: KTextEditor's view and icon border) in a glass
 // window lose the attribute, so the glass under them is painted (no holes, no double fill).
+// Black backdrops (a child that fills itself with its own opaque near-black Window: VLC's
+// BackgroundWidget behind the cone and the cover art) in a glass window lose that fill when
+// shown or when their palette changes. Native and paint-on-screen children (VLC's video
+// surface) keep it: the video stays opaque.
 #include <QtWidgets>
 #include <QStylePlugin>
 #include <dlfcn.h>
@@ -98,6 +102,16 @@ bool isBar(const QWidget *w) {
     return qobject_cast<const QMenuBar *>(w) || qobject_cast<const QToolBar *>(w) || qobject_cast<const QStatusBar *>(w)
         || qobject_cast<const QTabBar *>(w) || qobject_cast<const QHeaderView *>(w);
 }
+bool isNative(const QWidget *w) {
+    return w->testAttribute(Qt::WA_NativeWindow) || w->testAttribute(Qt::WA_PaintOnScreen)
+        || w->inherits("QOpenGLWidget") || w->inherits("QQuickWidget");
+}
+// the app's own backdrop: a palette it set itself with an opaque near-black solid Window
+bool darkFill(const QWidget *w) {
+    QBrush b = w->palette().brush(w->backgroundRole());
+    return w->testAttribute(Qt::WA_SetPalette) && b.style() == Qt::SolidPattern
+        && b.color().alpha() == 255 && b.color().value() < 32;
+}
 bool isPopup(const QWidget *w) {
     if (!w->isWindow()) return false;
     auto t = w->windowType();
@@ -152,10 +166,10 @@ public:
                      qPrintable(w->objectName()), w->autoFillBackground(), int(w->backgroundRole()),
                      w->parentWidget() ? w->parentWidget()->metaObject()->className() : "-");
         if (isPopup(w)) { w->setPalette(opaquePalette()); return; }
-        if (!w->isWindow() && w->testAttribute(Qt::WA_OpaquePaintEvent) && !isPopup(w->window())
-            && !w->testAttribute(Qt::WA_NativeWindow) && !w->testAttribute(Qt::WA_PaintOnScreen)
-            && !w->inherits("QOpenGLWidget") && !w->inherits("QQuickWidget"))
+        if (!w->isWindow() && w->testAttribute(Qt::WA_OpaquePaintEvent) && !isPopup(w->window()) && !isNative(w))
             w->setAttribute(Qt::WA_OpaquePaintEvent, false);   // the glass under it gets painted
+        // polished before its window (VLC): cleared on Show, once the window is known to be glass
+        if (!w->isWindow() && !isNative(w) && darkFill(w)) { w->setProperty("appglass_d", true); w->installEventFilter(this); }
         if (w->isWindow()) {
             bool dialog = qobject_cast<QDialog *>(w) || w->windowType() == Qt::Dialog || w->windowType() == Qt::Sheet;
             bool skip = opaqueApps.contains(QCoreApplication::applicationName(), Qt::CaseInsensitive)
@@ -189,7 +203,18 @@ public:
     }
     void unpolish(QWidget *w) override { w->removeEventFilter(this); QProxyStyle::unpolish(w); }
 
+    // the backdrop's own fill out (all colour groups), only in a glass window
+    void clearDark(QWidget *w) const {
+        const QWidget *top = w->window();
+        if (top == w || !top->property("appglass_f").toBool() || !top->testAttribute(Qt::WA_TranslucentBackground)
+            || !w->autoFillBackground() || isNative(w) || !darkFill(w)) return;
+        if (env().debug) qWarning("appglass clear %s '%s'", w->metaObject()->className(), qPrintable(w->objectName()));
+        QPalette p = w->palette(); p.setBrush(w->backgroundRole(), Qt::transparent); w->setPalette(p);
+    }
+
     bool eventFilter(QObject *o, QEvent *e) override {
+        if ((e->type() == QEvent::Show || e->type() == QEvent::PaletteChange) && o->property("appglass_d").toBool())
+            clearDark(static_cast<QWidget *>(o));
         if (e->type() == QEvent::Paint && dbg2 && o->isWidgetType()) {
             auto *w = static_cast<QWidget *>(o);
             if (w->width() > 400 && w->height() > 300 && !seen.contains(w)) { seen.insert(w);

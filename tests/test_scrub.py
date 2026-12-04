@@ -90,12 +90,26 @@ class QtStyle(Tmp):
             child->setAttribute(Qt::WA_OpaquePaintEvent);
             QMenu *menu = new QMenu(&top); QWidget *item = new QWidget(menu);
             item->setAttribute(Qt::WA_OpaquePaintEvent);
+            // VLC's backdrop and video surface: own black Window + autofill, polished before the window
+            QPalette black; black.setColor(QPalette::Window, Qt::black);
+            // (the video in its own window: Qt makes the siblings of a native widget native too)
+            QWidget top2;
+            QWidget *backdrop = new QWidget(&top), *video = new QWidget(&top2), *plain = new QWidget(&top);
+            for (QWidget *b : {backdrop, video}) { b->setPalette(black); b->setAutoFillBackground(true); }
+            video->setAttribute(Qt::WA_NativeWindow);
+            backdrop->ensurePolished(); video->ensurePolished();
             top.ensurePolished(); child->ensurePolished(); menu->ensurePolished(); item->ensurePolished();
             std::printf(" style=%s\n", qPrintable(app.style()->name()));
             std::printf(" child_opaque=%d\n", child->testAttribute(Qt::WA_OpaquePaintEvent) ? 1 : 0);
             std::printf(" popup_child_opaque=%d\n", item->testAttribute(Qt::WA_OpaquePaintEvent) ? 1 : 0);
             const char *x = std::getenv("XDG_CONFIG_DIRS");
             std::printf(" xdg_early=%s\n", x ? x : "-");
+            top.show(); top2.show();
+            std::printf(" backdrop_alpha=%d\n", backdrop->palette().window().color().alpha());
+            std::printf(" video_alpha=%d\n", video->palette().window().color().alpha());
+            std::printf(" plain_alpha=%d\n", plain->palette().window().color().alpha());
+            backdrop->setPalette(black);
+            std::printf(" backdrop_again_alpha=%d\n", backdrop->palette().window().color().alpha());
             std::fflush(stdout);
             int rc = 0;   // children start from the event loop
             QTimer::singleShot(0, &app, [&] { rc = std::system("env"); app.quit(); });
@@ -163,6 +177,18 @@ class QtStyle(Tmp):
         out, _ = self.run_probe()
         self.assertIn(" child_opaque=0", out)
         self.assertIn(" popup_child_opaque=1", out)
+
+    def test_black_backdrop_cleared_video_kept(self):
+        # VLC's BackgroundWidget (behind the cone and the cover art) fills
+        # itself with its own black Window: in a glass window that fill goes,
+        # on Show and when the app sets it again. The native video surface
+        # keeps its black; a plain child keeps the glass palette.
+        self.build()
+        out, _ = self.run_probe()
+        self.assertIn(" backdrop_alpha=0", out)
+        self.assertIn(" backdrop_again_alpha=0", out)
+        self.assertIn(" video_alpha=255", out)
+        self.assertIn(" plain_alpha=0", out)
 
 
 # ------------------------------------------------------------------ ck-shim
