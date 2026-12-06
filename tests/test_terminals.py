@@ -12,6 +12,7 @@ import subprocess
 import unittest
 
 from fixtures.sandbox import Sandbox
+from fixtures.toolchain import Toolchain
 from appglass import core
 from appglass.families import _term, foot, ghostty, kitty, konsole, wezterm
 
@@ -105,6 +106,8 @@ class TermCase:
     def test_not_installed_writes_nothing(self):
         shutil.rmtree(self.w.bin)
         shutil.rmtree(self.sb.path("flatpak"), ignore_errors=True)
+        # PATH without /usr/bin: a host that has the app installed must not leak in
+        self.addCleanup(Toolchain(self.sb).cleanup)
         code, out, err = self.w.run("apply", "--only", self.FAMILY)
         self.assertEqual(code, 0, err)
         self.assertIn("not installed", out + err)
