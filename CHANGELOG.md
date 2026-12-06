@@ -4,11 +4,26 @@ All notable changes to appGlass are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 The project uses [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.1.10] - 2026-12-06
 
 ### Added
 
+- **Any Flutter app gets glass.** A new generic family (`flutter`) takes every Flutter app, host or flatpak, on the colour-key shim. No hand-made keys fit every app, so the hidden check learns them: it runs the app plain once, reads the shot, stores the keys and judges a second run with them. It is on by default and goes live once its check passes.
+- **LocalSend from its host package.** The family only looked for the flatpak, so Fedora's `localsend_app` rpm read "not installed". It now takes the host binary too.
+- **Electron and WebKitGTK flatpaks get glass.** The generic Electron loader copies the flatpak's own files and runs them with `flatpak run --app-path`, so its launcher and zypak run unchanged. A folder app (VS Code) gets the loader in its own folder and VS Code builds get the VSCodium stylesheet. The generic WebKit shim loads in the flatpak runtime too. Both use options of that one run: no `flatpak override` is written. Signal, VS Code and the Modrinth App pass their hidden check.
 - **LibreOffice gets the GTK3 route**, every module (Start Center, Writer, Calc, Impress, Draw, Math, Base). detect finds it by its VCL gtk3 plugin (`libvclplug_gtk3lo.so` beside `soffice`), so its launchers start it with `GTK_THEME=AppGlass`, and one niri rule matches every module's window (a window changes module in place). Only its menubar turns glass: VCL paints the toolbars, sidebar, status bar and the area around the page itself, opaque, as the fallback did. The gtk4 plugin stays opaque everywhere.
+
+### Changed
+
+- **Every route is on by default, with no question.** Switched off, a Forced or Mod route asked before it turned on again; the switch and the route choice now save at once. The routeless and not-implemented adapters are on by default too, so no tier is opt-in anywhere. The Apps page says so.
+- **Paused, not Fallback, for an app you switched off.** Fallback now only means the engine left the app off by itself (a check that could not judge it, an app its family does not take).
+- **A WebKitGTK flatpak is fingerprinted by its runtime.** It runs the runtime's WebKitGTK, not the host's, so a runtime update rechecks it and a host update does not.
+- **Discord's account panel is frosted glass.** The floating panel at the bottom left (avatar, mic, headphones, settings) was a plain see-through plate. It now has a milky tint from the DMS colours (`surface_bright`), a fine grain and a lit top edge over niri's blur, and it blurs the channel list that scrolls beneath it.
+
+### Fixed
+
+- **VLC's middle zone is glass.** VLC fills the area behind the cone and the cover art with its own black, so the middle of the window stayed opaque. A child with its own opaque near-black backdrop in a glass window now loses that fill. The video surface stays opaque.
+- **The "not installed" tests no longer see the host's apps.** With mpv installed on the test machine, `test_mpv_gimp` found the real one on PATH and failed. Those tests now run with a PATH that holds only the tools they need. The queue test that waits for an open app gave a budget below the new `APP_MAX` (150 s), so the run never waited; its budget now follows `APP_MAX`.
 
 ## [0.1.9] - 2026-12-03
 
@@ -256,6 +271,7 @@ The first release.
 - **The hidden check leaves no private dir behind** when the app left read-only dirs in it
   (Dux unpacks its QML read-only into the runtime dir).
 
+[0.1.10]: https://github.com/lung595/appGlass/releases/tag/v0.1.10
 [0.1.9]: https://github.com/lung595/appGlass/releases/tag/v0.1.9
 [0.1.8]: https://github.com/lung595/appGlass/releases/tag/v0.1.8
 [0.1.7]: https://github.com/lung595/appGlass/releases/tag/v0.1.7
