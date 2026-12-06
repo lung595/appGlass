@@ -7,7 +7,7 @@ html[data-agl-root] {
   background-color: color-mix(in srgb, rgb(var(--agl-root)) {{content}}%, transparent) !important;
   background-image: none !important; }
 /* the page colour elsewhere (body, an app shell): clear, the content shows through */
-html[data-agl-root] [data-agl="clear"] { background-color: transparent !important; }
+html[data-agl-root] [data-agl="clear"] { background-color: transparent !important; background-image: none !important; }
 /* bars and in-page cards drawn over the content */
 html[data-agl-root] [data-agl="bar"] {
   background-color: color-mix(in srgb, rgb(var(--agl-c)) {{bar_over}}%, transparent) !important; }

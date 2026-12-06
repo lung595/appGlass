@@ -3,7 +3,8 @@
    It reads the page's own colours and marks elements; the stylesheet does the painting:
      html[data-agl-root]   the page colour (html, else body, else what covers the window)
                            at the content level; --agl-root holds it
-     [data-agl=clear]      an opaque element of the page colour: transparent (the glass shows)
+     [data-agl=clear]      an opaque element of the page colour, or a gradient over the whole
+                           window: transparent (the glass shows)
      [data-agl=bar]        a large opaque element of another colour (a sidebar, a toolbar,
                            a card): that colour at the bar level; --agl-c holds it
      [data-agl-under]      what an opaque full-window overlay covers (a setup step laid over
@@ -93,8 +94,12 @@
     if (popup(el, cs, r)) { el.setAttribute("data-agl-pop", ""); return false; }
     el.removeAttribute("data-agl-pop");
     var c = parse(cs.backgroundColor);
-    if (!solid(c) || cs.backgroundImage !== "none") return true;
-    if (same(c, root)) {
+    // a gradient over the whole window (Proton Pass's welcome page): the page's own
+    // backdrop, glass in its place; a picture (url()) stays
+    if (cs.backgroundImage !== "none" && !/url\(/.test(cs.backgroundImage) &&
+        r.width >= innerWidth * 0.9 && r.height >= innerHeight * 0.9) el.setAttribute("data-agl", "clear");
+    else if (!solid(c) || cs.backgroundImage !== "none") return true;
+    else if (same(c, root)) {
       if (el === document.body || (r.width >= MIN_SIDE && r.height >= MIN_SIDE)) el.setAttribute("data-agl", "clear");
     } else if (large(r)) {
       el.style.setProperty("--agl-c", str(c));

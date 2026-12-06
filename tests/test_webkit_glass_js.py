@@ -73,5 +73,39 @@ class Incremental(unittest.TestCase):
         self.assertEqual(json.loads(out.stdout), {"bar": 1, "item": 1})
 
 
+# body > (a gradient over the whole window, a picture over the whole window, a small gradient)
+GRADIENT = HARNESS.split("const item")[0] + r"""
+const grad = new El("DIV"), pic = new El("DIV"), chip = new El("DIV");
+const body = new El("BODY", [grad, pic, chip]), html = new El("HTML", [body]);
+const size = new Map([[grad, 1000], [pic, 1000], [chip, 30]]);
+[grad, pic, chip].forEach(e => e.getBoundingClientRect = () => ({ width: size.get(e), height: size.get(e) * 0.8 }));
+const image = new Map([[grad, "linear-gradient(0deg, rgba(31, 31, 49, 0.8), rgba(31, 31, 49, 0.8))"],
+                       [pic, "url(\"bg.png\")"], [chip, "linear-gradient(red, blue)"]]);
+const document = { documentElement: html, body, querySelectorAll: () => [], elementFromPoint: () => body };
+const ctx = {
+  document, innerWidth: 1000, innerHeight: 800,
+  getComputedStyle(el) {
+    return { backgroundColor: el === html ? "rgb(31, 31, 49)" : "rgba(234, 234, 234, 0.84)",
+             backgroundImage: image.get(el) || "none", display: "block", position: "static",
+             boxShadow: "none", zIndex: "auto", color: "rgb(255, 255, 255)", visibility: "visible" };
+  },
+  MutationObserver: class { observe() {} takeRecords() { return []; } },
+  matchMedia: () => ({ addEventListener() {} }),
+  addEventListener() {},
+  setTimeout() { return 1; },
+};
+ctx.window = ctx; ctx.top = ctx;
+vm.runInNewContext(fs.readFileSync(process.argv[1], "utf8"), ctx);
+console.log(JSON.stringify([grad, pic, chip].map(e => e.getAttribute("data-agl"))));
+"""
+
+
+@unittest.skipUnless(shutil.which("node"), "needs node")
+class Gradient(unittest.TestCase):
+    def test_a_gradient_over_the_whole_window_is_cleared_a_picture_is_not(self):
+        out = subprocess.run(["node", "-e", GRADIENT, JS], capture_output=True, text=True, check=True)
+        self.assertEqual(json.loads(out.stdout), ["clear", None, None])
+
+
 if __name__ == "__main__":
     unittest.main()
