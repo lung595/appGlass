@@ -13,6 +13,7 @@ import struct
 import subprocess
 import tempfile
 import unittest
+from unittest import mock
 
 from fixtures.sandbox import Sandbox
 from fixtures.apps import elf, _w
@@ -270,6 +271,16 @@ class Copy(unittest.TestCase):
         run2, _ = agl.ensure(self.store, os.path.join(d, "thing"), self.lib)
         self.assertEqual(os.path.dirname(run2), os.path.dirname(run))
         self.assertEqual(len(os.listdir(self.store)), 1)
+
+    def test_a_bare_name_on_path(self):
+        # Exec=proton-pass: a link in /usr/bin to the binary in the app's folder
+        d = app_dir(self.d)
+        bindir = os.path.join(self.d, "bin")
+        os.makedirs(bindir)
+        os.symlink(os.path.join(d, "thing"), os.path.join(bindir, "thing-app"))
+        with mock.patch.dict(os.environ, {"PATH": bindir + os.pathsep + os.environ.get("PATH", "")}):
+            run, _ = agl.ensure(self.store, "thing-app", self.lib)
+        self.assertTrue(run.startswith(self.store) and run.endswith("/thing"), run)
 
     def test_an_update_makes_a_new_copy_and_drops_the_old(self):
         d = app_dir(self.d)

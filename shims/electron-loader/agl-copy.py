@@ -298,6 +298,9 @@ def prune(keydir, keep):
 
 def ensure(keydir, command, lib):
     """The copy of the app command starts (built when missing): the path to run."""
+    if os.sep not in command:
+        # a bare name from the launcher (Exec=proton-pass): the file on PATH it starts
+        command = shutil.which(command) or command
     if is_appimage(command):
         kind, source = "appimage", os.path.realpath(command)
     elif is_flatpak(command):
