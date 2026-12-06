@@ -402,9 +402,13 @@ def resolve(rec, families, settings=None, gate=None):
     if fam:
         a = _family_adapter(fam)
         injected = bool(getattr(families[fam], "OPT_IN", False))
-        if "sensitive" in classes and a is not None and a.TIER != NATIVE:
-            return out(a.NAME, OPAQUE, "password or secrets app: native routes only",
-                       state="opaque")
+        mine = settings.get("apps", {}).get(key) or {}
+        if "sensitive" in classes and a is not None and a.TIER != NATIVE and \
+                not (isinstance(mine, dict) and mine.get("enabled") is True):
+            # injection into a password app only on its own switch (never a
+            # default, never the family's switch): the switch shows off
+            return out(a.NAME, OPAQUE, "password or secrets app: native routes only, "
+                       "unless you switch it on yourself", enabled=False, state="opaque")
         if "game-launcher" in classes and a is not None and a.NAME in PRELOAD:
             return out(a.NAME, OPAQUE, "game launcher: never a preload (its children are "
                        "games)", state="opaque")
@@ -419,7 +423,6 @@ def resolve(rec, families, settings=None, gate=None):
             return out(a.NAME if a else "niri-fallback", OPAQUE,
                        "a game (Categories=Game): no theme by environment", state="opaque")
         own = settings.get("apps", {}).get(fam) or {}
-        mine = settings.get("apps", {}).get(key) or {}
         if injected:
             # the gate in place of OPT_IN: on unless switched off, live
             # only with a check for this fingerprint (or the user's own on)

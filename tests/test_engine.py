@@ -139,13 +139,18 @@ class Classes(unittest.TestCase):
         self.assertIn("game-launcher", recs["net.lutris.Lutris"]["classes"])
         self.assertNotIn("game", recs["net.lutris.Lutris"]["classes"])
 
-    def test_sensitive_never_takes_an_injected_route(self):
+    def test_sensitive_takes_an_injected_route_only_on_its_own_switch(self):
         app = core.App(self.sb.env, quiet=True)
         rec = {"key": LS, "names": [LS], "toolkit": "flutter", "fp": "x",
                "classes": {"sensitive": "password or secrets app"}}
+        for apps in ({}, {"localsend": {"enabled": True}}, {LS: {"enabled": False}}):
+            r = adapters.resolve(rec, app.families, {"apps": apps})
+            self.assertEqual(r["state"], "opaque", apps)
+            self.assertIs(r["enabled"], False, apps)      # a switch, shown off
+            self.assertIn("native routes only", r["reason"])
         r = adapters.resolve(rec, app.families, {"apps": {LS: {"enabled": True}}})
-        self.assertEqual(r["state"], "opaque")
-        self.assertIn("native routes only", r["reason"])
+        self.assertEqual(r["state"], "glass")
+        self.assertTrue(r["injected"])
         rec["classes"] = {"game-launcher": "game launcher"}
         r = adapters.resolve(rec, app.families, {"apps": {LS: {"enabled": True}}})
         self.assertIn("never a preload", r["reason"])
