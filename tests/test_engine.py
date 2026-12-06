@@ -1188,8 +1188,9 @@ class Heal(unittest.TestCase):
         closer = threading.Timer(0.5, close)
         closer.start()
         try:
+            # the wait ends APP_MAX before the budget: leave it 30 s to wait in
             out = self.run_ok("verify", "--queue", env={
-                "APPGLASS_VERIFY_BUDGET": "120", "APPGLASS_VERIFY_OPEN_STEP": "0.05"})
+                "APPGLASS_VERIFY_BUDGET": str(verify.APP_MAX + 30), "APPGLASS_VERIFY_OPEN_STEP": "0.05"})
         finally:
             closer.cancel()
         self.assertEqual(self.sb.read(wf), "[]")
