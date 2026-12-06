@@ -10,6 +10,8 @@
     --ag-bar: color-mix(in srgb, {{colors.surface_container.default.hex}} {{appglass.bar_over_pct}}%, transparent);
     --ag-menu: {{colors.surface_container_high.default.hex}};
     --ag-modal: {{colors.surface_container_highest.default.hex}};
+    --ag-frost: color-mix(in srgb, {{colors.surface_bright.default.hex}} 28%, transparent);
+    --ag-edge: color-mix(in srgb, {{colors.surface_bright.default.hex}} 90%, white);
 }
 html, body { background: transparent !important; }
 #app-mount { background: var(--ag-content) !important; }
@@ -43,6 +45,14 @@ html, body { background: transparent !important; }
 nav[class*="guilds_"], [class*="sidebar_"], [class*="sidebarList_"], [class*="title_"][class*="container_"],
 section[class*="title_"], [class*="bar_"][class*="trailing_"], [class*="membersWrap_"], [class*="panels_"],
 [class*="authBox_"] { background-color: var(--ag-bar) !important; }
+/* the floating account panel (bottom left): frosted glass over niri's blur, a milky surface_bright
+   tint, a fine grain and a lit top edge; backdrop-filter blurs the channel list that scrolls beneath it */
+[class*="panels_"] {
+    background-color: var(--ag-frost) !important;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .12 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E") !important;
+    box-shadow: inset 0 1px 0 var(--ag-edge) !important;
+    -webkit-backdrop-filter: blur(18px) !important; backdrop-filter: blur(18px) !important;
+}
 [class*="characterBackground_"] > svg, [class*="artwork_"], [class*="splashBackground_"] { display: none !important; }
 [class*="menu_"], [class*="popout_"], [class*="tooltip_"]:not([class*="tooltipPointer"]), [class*="modal_"],
 [class*="root_"][role="dialog"], [class*="autocomplete_"], [class*="userPopout"],

@@ -39,7 +39,7 @@ APP_IDS = [r"^discord$"]
 TMPL = "appglass-discord.css.tmpl"
 THEMES = ["dank-discord.css", "appglass-discord.css"]
 ROLES = ("on_surface_variant", "primary", "surface_container_highest",
-         "surface_container_high", "surface_container", "surface")
+         "surface_container_high", "surface_container", "surface", "surface_bright")
 RETIRED = (".local/bin/appglass-vencord", ".local/share/appglass/appglass-discord.css.tmpl")
 
 
