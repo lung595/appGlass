@@ -3,4 +3,4 @@
 Entry point: ``bin/appglass`` (see ``appglass.core.main``).
 """
 
-__version__ = "0.1.12"
+__version__ = "0.1.13"
