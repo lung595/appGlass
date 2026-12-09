@@ -56,7 +56,19 @@ for _ in $(seq 1 $((WAIT * 4))); do
 done
 if [ -z "$id" ]; then echo "window=none"; end; exit 0; fi
 sleep 2      # first frames, fonts
-niri msg action screenshot-window --id "$id" --write-to-disk true --path "$SHOT" >/dev/null 2>&1
-for _ in $(seq 1 20); do [ -s "$SHOT" ] && break; sleep 0.1; done
+# a page still painting (an Electron app's cold first start: its window up, its page not yet
+# marked) is no verdict: shoot once a second until two shots match, the last one is judged
+# (shortcut: an app that never settles, a blinking caret, costs SETTLE s; judge the alpha only if that bites)
+SETTLE=6 prev=''
+for _ in $(seq 0 $SETTLE); do
+    rm -f "$SHOT"
+    niri msg action screenshot-window --id "$id" --write-to-disk true --path "$SHOT" >/dev/null 2>&1
+    for _ in $(seq 1 20); do [ -s "$SHOT" ] && break; sleep 0.1; done
+    [ -n "$prev" ] && cmp -s "$SHOT" "$prev" && break
+    [ -s "$SHOT" ] || break
+    cp -f "$SHOT" "$SHOT.prev"; prev=$SHOT.prev
+    sleep 1
+done
+rm -f "$SHOT.prev"
 echo "window=$id app_id=${got#* }"
 end

@@ -184,6 +184,9 @@ SEEDS = {
     # the flatpak's launcher script asks about the password store in a zenity
     # dialog until Signal has a config.json; Signal takes {} and adds its key
     "org.signal.Signal": {".var/app/org.signal.Signal/config/Signal/config.json": b"{}\n"},
+    # VS Code 1.149's sign-in onboarding, a modal over the whole workbench
+    "com.visualstudio.code": {".var/app/com.visualstudio.code/config/Code/User/settings.json":
+                              b'{"workbench.welcomePage.experimentalOnboarding": false}\n'},
 }
 
 
