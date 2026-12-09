@@ -214,33 +214,42 @@ def _cached(env, argv, deps=(), keep=True):
 
 
 TOOLS = ("cc", "cxx", "moc", "pkgconfig")
-TOOL_NAMES = {"cc": "gcc", "cxx": "g++", "moc": "moc", "pkgconfig": "pkg-config"}
+TOOL_NAMES = {"cc": "gcc", "cxx": "g++", "moc": "moc", "pkgconfig": "pkg-config",
+              "vulkan": "the Vulkan headers"}
+# build needs that are a header the build includes, looked up in the system include dirs
+# (a .pc file does not say the headers are there: Arch's vulkan-icd-loader ships vulkan.pc)
+HEADERS = {"vulkan": "vulkan/vk_layer.h"}
+INCLUDE_DIRS = ("/usr/include", "/usr/local/include")
 # what a missing build need is called in each package manager (the Qt
-# modules by pkg-config name); a manager not listed gets no install command
+# modules by pkg-config name, the headers by HEADERS name); a manager not listed
+# gets no install command
 PACKAGES = {
     "dnf": {"cc": "gcc", "cxx": "gcc-c++", "pkgconfig": "pkgconf-pkg-config",
             "moc": "qt6-qtbase-devel", "Qt6Core": "qt6-qtbase-devel",
             "Qt6Gui": "qt6-qtbase-devel", "Qt6Widgets": "qt6-qtbase-devel",
-            "Qt6Qml": "qt6-qtdeclarative-devel", "Qt6Quick": "qt6-qtdeclarative-devel"},
+            "Qt6Qml": "qt6-qtdeclarative-devel", "Qt6Quick": "qt6-qtdeclarative-devel",
+            "vulkan": "vulkan-headers"},
     "apt-get": {"cc": "gcc", "cxx": "g++", "pkgconfig": "pkg-config",
                 "moc": "qt6-base-dev-tools", "Qt6Core": "qt6-base-dev",
                 "Qt6Gui": "qt6-base-dev", "Qt6Widgets": "qt6-base-dev",
-                "Qt6Qml": "qt6-declarative-dev", "Qt6Quick": "qt6-declarative-dev"},
+                "Qt6Qml": "qt6-declarative-dev", "Qt6Quick": "qt6-declarative-dev",
+                "vulkan": "libvulkan-dev"},
     "pacman": {"cc": "gcc", "cxx": "gcc", "pkgconfig": "pkgconf", "moc": "qt6-base",
                "Qt6Core": "qt6-base", "Qt6Gui": "qt6-base", "Qt6Widgets": "qt6-base",
-               "Qt6Qml": "qt6-declarative", "Qt6Quick": "qt6-declarative"},
+               "Qt6Qml": "qt6-declarative", "Qt6Quick": "qt6-declarative",
+               "vulkan": "vulkan-headers"},
 }
 INSTALL = {"dnf": ["dnf", "install", "-y"], "apt-get": ["apt-get", "install", "-y"],
            "pacman": ["pacman", "-S", "--needed", "--noconfirm"]}
 
 
 class MissingTools(Conflict):
-    """A shim cannot be built: needs are the tools (TOOLS) and Qt modules
-    missing on this host. The family is skipped, and a check that needs
+    """A shim cannot be built: needs are the tools (TOOLS), headers (HEADERS)
+    and Qt modules missing on this host. The family is skipped, and a check that needs
     the shim cannot run (unverifiable, never a fail)."""
 
     def __init__(self, env, name, needs):
-        # the tools first (in TOOLS order), then the Qt modules
+        # the tools first (in TOOLS order), then the headers and Qt modules
         self.needs = sorted(set(needs), key=lambda n: (TOOLS.index(n) if n in TOOLS
                                                         else len(TOOLS), n))
         pk = packages(env, self.needs)
@@ -260,11 +269,17 @@ def packages(env, needs):
 
 
 def missing(env, needs):
-    """The needs (TOOLS and Qt modules) this host lacks now (writes no cache:
-    status runs it)."""
+    """The needs (TOOLS, HEADERS and Qt modules) this host lacks now (writes no
+    cache: status runs it)."""
     tc = Toolchain(env, keep=False)
-    return [n for n in needs if not (getattr(tc, n) if n in TOOLS
-                                     else tc.pkg_info("--modversion", n))]
+
+    def has(n):
+        if n in TOOLS:
+            return getattr(tc, n)
+        if n in HEADERS:
+            return any(os.path.isfile(os.path.join(d, HEADERS[n])) for d in INCLUDE_DIRS)
+        return tc.pkg_info("--modversion", n)
+    return [n for n in needs if not has(n)]
 
 
 def install_argv(env, needs):

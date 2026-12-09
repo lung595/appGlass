@@ -4,6 +4,13 @@ All notable changes to appGlass are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 The project uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- **Any egui app drawn with wgpu gets glass.** A new generic family (`egui`) routes every host egui app on wgpu by its toolkit, as `flutter` does for Flutter apps: ArtCraft's Vulkan colour-key layer, with colour keys learned by the hidden check. PhotoCraft, PdfCraft, GridCraft and SoundCraft pass their check. egui on OpenGL (glow) and egui flatpaks keep the fallback look. ArtCraft, VectorCraft and WordCraft keep their own families.
+- **WordCraft gets glass.** WordCraft is egui on wgpu, like VectorCraft, so it had no route and stayed on the fallback look. A new family (`wordcraft`) gives it VectorCraft's route (ArtCraft's Vulkan colour-key layer) with its own dark keys: the canvas, the ribbon and the bars turn glass, the page stays opaque. No CPU route: without a Vulkan GPU it starts plain. It follows the system scheme: its hand keys are dark, and in a light scheme its hidden check learns light keys first. Its hidden check passes.
+
 ## [0.1.12] - 2026-12-09
 
 ### Fixed

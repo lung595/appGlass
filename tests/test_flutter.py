@@ -2,8 +2,8 @@
 flatpak) is routed by toolkit to the colour-key shim, waits for its check
 (an injected preload), and the check learns its colour keys from a plain
 shot first (verify.run_harness, LEARN_KEYS). LocalSend keeps its family;
-the other ck-shim toolkits (iced: COSMIC apps, egui...) keep the fallback
-look."""
+the other ck-shim toolkits (iced: COSMIC apps, egui on OpenGL...) keep the
+fallback look; egui on wgpu has its own generic family (test_egui.py)."""
 
 import os
 import subprocess

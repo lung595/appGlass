@@ -97,8 +97,8 @@ def layer(ctx, app=APP):
 
 def apply(ctx, app=APP, wrapper=WRAPPER, desktop=DESKTOP, command=COMMAND,
           without="ArtCraft renders on the CPU route"):
-    """the shim, the layer, the wrapper and the launcher of app (the vectorcraft family
-    takes the same route with its own names)"""
+    """the shim, the layer, the wrapper and the launcher of app (the vectorcraft and
+    wordcraft families take the same route with their own names; egui builds the layer)"""
     paths = [shims.c_shim(ctx, ADAPTER, app, "appglass-ck.c", "appglass-ck.so")]
     paths += shims.copy(ctx, ADAPTER, app, ("appglass-ck.c",))
     why = None

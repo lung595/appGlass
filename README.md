@@ -42,15 +42,15 @@ DMS 2.0.0 or newer, niri and Python 3.11 or newer. Some apps need more tools:
 | DMS (Dux Modular Shell, formerly DankMaterialShell) | 2.0.0 or newer | The glass level and the settings page |
 | niri | Any recent version | The window rules |
 | Python | 3.11 or newer, standard library only | Everything (`appglass` is a Python program) |
-| `gcc` | Any | The small C shims (Lian Li and the other WebKitGTK apps, LocalSend and the other Flutter apps, ArtCraft, VectorCraft) |
-| EGL headers (`EGL/egl.h`) | Any | The colour-key shim (LocalSend and the other Flutter apps, and ArtCraft when its Vulkan layer cannot run) |
-| Vulkan headers (`vulkan/vk_layer.h`) | Any | The Vulkan layer (ArtCraft, and VectorCraft, which has no route without it) |
+| `gcc` | Any | The small C shims (Lian Li and the other WebKitGTK apps, LocalSend and the other Flutter apps, ArtCraft, VectorCraft, WordCraft, the other egui apps on wgpu) |
+| EGL headers (`EGL/egl.h`) | Any | The colour-key shim (LocalSend and the other Flutter apps, ArtCraft when its Vulkan layer cannot run, and VectorCraft, WordCraft and the other egui apps on wgpu for their opaque region) |
+| Vulkan headers (`vulkan/vk_layer.h`) | Any | The Vulkan layer (ArtCraft, and VectorCraft, WordCraft and the other egui apps on wgpu, which have no route without it; for the other egui apps a missing one is a build need Settings > Advanced > Install build tools gets) |
 | `g++`, Qt 6 headers, `moc` and `pkg-config` | Qt 6 | VLC (its Qt style plugin is built from source) and the Qt shims. Settings > Advanced > Install build tools (or `appglass deps --install`) gets the missing ones |
 | Host Qt | 6.11 or newer | Jellyfin Desktop, only when its prebuilt shim cannot be downloaded (it is built here then) |
 | A DMS window rule with an opacity | No match, blur on | The glass level itself (optional, see below) |
 | `gamescope`, `niri`, `dbus-run-session` and `ffmpeg` | Any | The hidden check of the Forced and Mod routes. Without them the check cannot run, and those routes stay plain |
 | `bwrap` (bubblewrap), with user namespaces | Any | Every hidden check (host and flatpak apps alike): each one runs with no network, no system bus and no session bus of yours, in a bwrap namespace. Without it no Forced or Mod app is checked, and those routes stay plain unless you switch them on |
-| `jq` | Any | The glass launchers of the Forced routes: Feishin, VSCodium, the other Electron apps (Signal, ...), Lian Li and the other WebKitGTK apps (Kiri, ...), LocalSend and the other Flutter apps, ArtCraft and Jellyfin. Also putting Vencord back after a Discord update, with the Vencord installer CLI kept at `~/.local/share/appglass/VencordInstallerCli-linux` ([how](docs/routes.md#discord-vencord)) |
+| `jq` | Any | The glass launchers of the Forced routes: Feishin, VSCodium, the other Electron apps (Signal, ...), Lian Li and the other WebKitGTK apps (Kiri, ...), LocalSend and the other Flutter apps, ArtCraft, WordCraft, the other egui apps on wgpu and Jellyfin. Also putting Vencord back after a Discord update, with the Vencord installer CLI kept at `~/.local/share/appglass/VencordInstallerCli-linux` ([how](docs/routes.md#discord-vencord)) |
 
 </details>
 
@@ -182,8 +182,11 @@ The status is what [docs/apps.md](docs/apps.md) measured: **Works** (glass, meas
 | Qt Quick shim | Forced | Jellyfin Desktop | Works, after its check |
 | Colour-key shim | Forced | LocalSend, ArtCraft Launcher | Works, after its check |
 | Generic colour-key shim | Forced | Saber (flatpak) | Partial: measured with the same shim and learned keys passed by hand (background 153, text 255), not yet through the family; hovered rows in its popups turn glass |
-| Generic colour-key shim | Forced | Other Flutter apps, host and flatpak | Untested as a family: the keys its check learns were measured on LocalSend; COSMIC and other iced, egui apps get the fallback |
+| Generic colour-key shim | Forced | Other Flutter apps, host and flatpak | Untested as a family: the keys its check learns were measured on LocalSend; COSMIC and other iced apps, and egui on OpenGL, get the fallback |
 | Colour-key shim (GPU route) | Forced | VectorCraft | Works, after its check (measured on its welcome screen; a shape close to a key colour turns glass too) |
+| Colour-key shim (GPU route) | Forced | WordCraft | Works, after its check, in a dark scheme (the page stays opaque) |
+| Generic colour-key layer | Forced | PhotoCraft, PdfCraft, GridCraft, SoundCraft | Works, after its check (measured on their first screen with learned keys; a view opened later in other colours stays opaque) |
+| Generic colour-key layer | Forced | Other egui apps on wgpu (host) | Untested: the same route, not run on another app; egui on OpenGL and flatpaks get the fallback |
 | None | None | Steam, Chrome, Java, Tk, X11 apps of other toolkits | Fallback: opaque by default, they follow the fallback mode |
 | None | None | Games, root GUIs, Qt flatpaks on the KDE runtime (Kate and Konsole excepted) | Opaque: in every fallback mode |
 
