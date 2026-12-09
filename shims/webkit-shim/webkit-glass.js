@@ -95,10 +95,14 @@
     el.removeAttribute("data-agl-pop");
     var c = parse(cs.backgroundColor);
     // a gradient over the whole window (Proton Pass's welcome page): the page's own
-    // backdrop, glass in its place; a picture (url()) stays
+    // backdrop, glass in its place; a picture (url()) stays. A backdrop covers nothing
+    // (WinBoat's blurred gradient balls sit behind its pages): no cover()
     if (cs.backgroundImage !== "none" && !/url\(/.test(cs.backgroundImage) &&
-        r.width >= innerWidth * 0.9 && r.height >= innerHeight * 0.9) el.setAttribute("data-agl", "clear");
-    else if (!solid(c) || cs.backgroundImage !== "none") return true;
+        r.width >= innerWidth * 0.9 && r.height >= innerHeight * 0.9) {
+      el.setAttribute("data-agl", "clear");
+      return true;
+    }
+    if (!solid(c) || cs.backgroundImage !== "none") return true;
     else if (same(c, root)) {
       if (el === document.body || (r.width >= MIN_SIDE && r.height >= MIN_SIDE)) el.setAttribute("data-agl", "clear");
     } else if (large(r)) {

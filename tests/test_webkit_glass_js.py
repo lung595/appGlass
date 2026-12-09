@@ -107,5 +107,19 @@ class Gradient(unittest.TestCase):
         self.assertEqual(json.loads(out.stdout), ["clear", None, None])
 
 
+# body > (an absolute gradient over the whole window, behind: WinBoat's gradient ball; the page)
+BACKDROP = GRADIENT.replace('chip = new El("DIV");', 'chip = new El("DIV"); grad.abs = true;') \
+    .replace('position: "static"', 'position: el.abs ? "absolute" : "static"') \
+    .replace('zIndex: "auto"', 'zIndex: el.abs ? "-10" : "auto"') \
+    .replace('e.getAttribute("data-agl"))', 'e.getAttribute("data-agl") + "/" + e.hasAttribute("data-agl-under"))')
+
+
+@unittest.skipUnless(shutil.which("node"), "needs node")
+class Backdrop(unittest.TestCase):
+    def test_a_positioned_gradient_backdrop_hides_nothing(self):
+        out = subprocess.run(["node", "-e", BACKDROP, JS], capture_output=True, text=True, check=True)
+        self.assertEqual(json.loads(out.stdout), ["clear/false", "null/false", "null/false"])
+
+
 if __name__ == "__main__":
     unittest.main()
