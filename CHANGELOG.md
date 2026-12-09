@@ -4,6 +4,19 @@ All notable changes to appGlass are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 The project uses [Semantic Versioning](https://semver.org/).
 
+## [0.1.11] - 2026-12-09
+
+### Added
+
+- **A password app can take its injected route on its own switch.** Sensitive apps (Proton Pass, Bitwarden, ...) stay opaque by default and on their family's switch. Switching the app itself on in Settings > Apps now lets its injected route run; the switch is shown (off) instead of hidden. The docs name the risk: appGlass code then runs inside the password app.
+
+### Fixed
+
+- **A cold first start no longer fails its hidden check.** The check shot the window 2 s after it mapped. WinBoat, checked right after its install with its copy just made, was shot before its page was marked and failed as holes, which kept it opaque until its next update. The check now shoots once a second until two shots match (6 s at most) and judges the last one.
+- **VS Code passes its hidden check again.** VS Code 1.149 opens a sign-in onboarding over the whole workbench on a new profile, so the check measured that dialog. The throwaway profile now has `workbench.welcomePage.experimentalOnboarding` off; your own profile is not touched.
+- **Proton Pass's pages are glass.** It paints them with a full-window gradient, and the page script skipped every element with a background image. A full-window gradient (no `url()`) is now the page's backdrop and is cleared; pictures and small gradients stay.
+- **An Electron launcher that names a bare command gets glass.** Proton Pass's launcher says `Exec=proton-pass`, a link on PATH. The loader looked for the name in the working directory, found no app and started it plain. A name with no slash is now looked up on PATH first.
+
 ## [0.1.10] - 2026-12-06
 
 ### Added
@@ -271,6 +284,7 @@ The first release.
 - **The hidden check leaves no private dir behind** when the app left read-only dirs in it
   (Dux unpacks its QML read-only into the runtime dir).
 
+[0.1.11]: https://github.com/lung595/appGlass/releases/tag/v0.1.11
 [0.1.10]: https://github.com/lung595/appGlass/releases/tag/v0.1.10
 [0.1.9]: https://github.com/lung595/appGlass/releases/tag/v0.1.9
 [0.1.8]: https://github.com/lung595/appGlass/releases/tag/v0.1.8
