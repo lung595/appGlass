@@ -571,7 +571,7 @@ class DefaultOn(unittest.TestCase):
         import importlib
         rx = re.compile(r"opt-in|off until", re.I)
         for name in ("artcraft", "electron", "feishin", "jellyfin", "lianli", "localsend", "vencord",
-                     "vectorcraft", "vscodium", "webkit"):
+                     "vectorcraft", "vscodium", "webkit", "wordcraft", "egui"):
             m = importlib.import_module("appglass.families." + name)
             self.assertNotRegex(m.__doc__ or "", rx, name)
         for row in json.loads(doc("apps.json"))["apps"]:
@@ -987,6 +987,8 @@ class HiddenCheckNeeds(unittest.TestCase):
                    ("ck-shim", "appglass-localsend"): "LocalSend",
                    ("ck-shim", "appglass-flutter"): "Flutter",
                    ("ck-shim", "appglass-artcraft"): "ArtCraft",
+                   ("ck-shim", "appglass-egui"): "egui",
+                   ("ck-shim", "appglass-wordcraft"): "WordCraft",
                    ("qtquick-shim", "gen-css.sh"): "Jellyfin"}
 
     def test_the_requirements_name_jq_for_the_wrappers_that_run_it(self):

@@ -35,7 +35,8 @@ class Adapter:
 
     def __init__(self, name, tier, risk, toolkits=(), family=None, summary="", why=""):
         # family: one family name, or a tuple when several apps share the
-        # adapter (FAMILY is the first, the toolkit default's family)
+        # adapter (FAMILY is the first; the toolkit default's family is the GENERIC
+        # one whose TOOLKIT is the app's, else FAMILY: generic_family)
         fams = (family,) if isinstance(family, str) else tuple(family or ())
         self.NAME, self.TIER, self.RISK, self.WHY = name, tier, risk, why
         self.TOOLKITS, self.SUMMARY = tuple(toolkits), summary
@@ -93,9 +94,10 @@ CATALOGUE = (
             "a preload that sets the QML window alpha (Jellyfin)",
             "video playback breaks until the shim re-shows mpv"),
     Adapter("ck-shim", FORCED, "high", ["flutter", "egui", "winit", "iced", "slint"],
-            ("flutter", "localsend", "artcraft", "vectorcraft"),
-            "a colour-key EGL shim (any Flutter app: keys learned by the hidden check; "
-            "LocalSend, ArtCraft, VectorCraft their own)",
+            ("flutter", "egui", "localsend", "artcraft", "vectorcraft", "wordcraft"),
+            "a colour-key EGL shim (any Flutter app, and any egui app on wgpu through a Vulkan "
+            "layer: keys learned by the hidden check; LocalSend, ArtCraft, VectorCraft, WordCraft "
+            "their own)",
             "may force software rendering"),
     Adapter("obs-plugin", FORCED, "medium", [], None, "an OBS plugin plus theme"),
     Adapter("niri-fallback", FALLBACK, "none", [], None,
@@ -171,6 +173,19 @@ HAND_FILES = (
      "the Vulkan glass layer manifest (VectorCraft)"),
     (".local/lib/appglass/vectorcraft/vk/appglass-vkprobe", "ck-shim",
      "the Vulkan device probe (VectorCraft)"),
+    (".local/share/applications/ai.storyteller.wordcraft.desktop", "ck-shim",
+     "WordCraft shim launcher"),
+    (".local/bin/appglass-wordcraft", "ck-shim", "WordCraft launch wrapper"),
+    (".local/lib/appglass/wordcraft/appglass-ck.so", "ck-shim",
+     "the colour-key shim (WordCraft)"),
+    (".local/lib/appglass/wordcraft/appglass-ck.c", "ck-shim",
+     "the colour-key shim source (WordCraft)"),
+    (".local/lib/appglass/wordcraft/vk/libappglass-vk.so", "ck-shim",
+     "the Vulkan glass layer (WordCraft)"),
+    (".local/lib/appglass/wordcraft/vk/appglass-vk.json", "ck-shim",
+     "the Vulkan glass layer manifest (WordCraft)"),
+    (".local/lib/appglass/wordcraft/vk/appglass-vkprobe", "ck-shim",
+     "the Vulkan device probe (WordCraft)"),
     (".local/share/applications/org.jeffvli.feishin.desktop", "electron-hook",
      "Feishin shim launcher"),
     (".local/bin/appglass-feishin", "electron-hook", "Feishin launch wrapper"),
@@ -269,11 +284,12 @@ def routes(rec, families):
         if rec.get("toolkit") not in x.TOOLKITS or x.TIER not in GLASS_TIERS:
             continue
         if x.FAMILIES and fam not in x.FAMILIES:
-            if not getattr(families.get(x.FAMILY), "GENERIC", False):
+            gen = generic_family(x, rec, families)
+            if not getattr(families.get(gen), "GENERIC", False):
                 continue
             if taken is None:
                 taken = resolve(rec, families).get("family")
-            if taken != x.FAMILY:
+            if taken != gen:
                 continue
         out.append(x.NAME)
     seen = set()
@@ -315,6 +331,16 @@ GLASS_TIERS = (NATIVE, FORCED, MOD)
 
 def _toolkit_default(tk):
     return next((x for x in CATALOGUE if tk in x.TOOLKITS and x.TIER in GLASS_TIERS), None)
+
+
+def generic_family(a, rec, families):
+    """The family adapter a's toolkit default gives rec: the generic family
+    whose TOOLKIT is rec's (egui under ck-shim), else a.FAMILY."""
+    for name in a.FAMILIES:
+        f = families.get(name)
+        if getattr(f, "GENERIC", False) and getattr(f, "TOOLKIT", None) == rec.get("toolkit"):
+            return name
+    return a.FAMILY
 
 
 def _family_adapter(fam):
@@ -382,7 +408,8 @@ def resolve(rec, families, settings=None, gate=None):
         a = BY_NAME.get(route) if route else None
         if a is None:
             a = _toolkit_default(rec.get("toolkit"))
-        f = families.get(a.FAMILY) if a and a.FAMILY else None
+        gen = generic_family(a, rec, families) if a and a.FAMILY else None
+        f = families.get(gen) if gen else None
         if f is not None and getattr(f, "GENERIC", False):
             why = f.accepts(rec) if hasattr(f, "accepts") else None
             # an app the family does not take: opaque, or the fallback look (and the
@@ -398,7 +425,7 @@ def resolve(rec, families, settings=None, gate=None):
                            state="opaque", **kw)
             if a.FAMILY == "gtk4" and _plain_gtk4(rec):
                 return out("niri-fallback", FALLBACK, PLAIN_GTK4)
-            fam, generic = a.FAMILY, True
+            fam, generic = gen, True
     if fam:
         a = _family_adapter(fam)
         injected = bool(getattr(families[fam], "OPT_IN", False))

@@ -787,15 +787,17 @@ def install_term_handler():
 
 def run_harness(app, rec, level):
     """{"result": pass|fail|unverifiable, "reason", "shot"}. A family that
-    learns its colour keys (LEARN_KEYS: the generic Flutter route) and has
-    none yet for this app version and scheme: the first session runs the
+    learns its colour keys (LEARN_KEYS: the generic Flutter and egui routes, WordCraft's
+    light scheme) and has none yet for this app version and scheme, nor hand keys
+    (KEY_DEFAULTS) for that scheme: the first session runs the
     plain app (the wrapper finds no keys), keylearn reads its shot, the
     keys are stored and a second session with them is the one judged."""
     env = app.env
     fam = app.families.get(route_of(app, rec).get("family") or "")
     p = keys_file(env, rec.get("key") or "", rec.get("fp"), app.palette.mode)
     learn = bool(getattr(fam, "LEARN_KEYS", False)) and "/" not in (rec.get("key") or "/") \
-        and not os.path.isfile(p)
+        and not os.path.isfile(p) \
+        and app.palette.mode not in (family_defaults(app, rec.get("key")) or {})
     res = _harness(app, rec, level, learn)
     keys = res.pop("learned", None)
     if keys is None:

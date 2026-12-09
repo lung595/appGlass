@@ -36,9 +36,11 @@ NAME = "flutter"
 ADAPTER = "ck-shim"
 # glass reaches the app only through its launcher override
 LAUNCHER = True
-# the engine routes every Flutter app here (ctx.records())
+# the engine routes every Flutter app here (ctx.records()); the toolkit it takes
+# (adapters.generic_family)
 GENERIC = True
-# an app it refuses (another ck-shim toolkit: egui, iced...) keeps the fallback look
+TOOLKIT = "flutter"
+# an app it refuses (another ck-shim toolkit: iced, winit, slint...) keeps the fallback look
 REFUSED_FALLBACK = True
 # a preload: each app is checked in the hidden session first (engine gate)
 OPT_IN = True

@@ -227,15 +227,17 @@
     {
       "families": [
         "flutter",
+        "egui",
         "localsend",
         "artcraft",
-        "vectorcraft"
+        "vectorcraft",
+        "wordcraft"
       ],
       "family": "flutter",
       "implemented": true,
       "name": "ck-shim",
       "risk": "high",
-      "summary": "a colour-key EGL shim (any Flutter app: keys learned by the hidden check; LocalSend, ArtCraft, VectorCraft their own)",
+      "summary": "a colour-key EGL shim (any Flutter app, and any egui app on wgpu through a Vulkan layer: keys learned by the hidden check; LocalSend, ArtCraft, VectorCraft, WordCraft their own)",
       "tier": "forced",
       "toolkits": [
         "flutter",
@@ -704,6 +706,11 @@
       "enabled": true,
       "installed": true
     },
+    "egui": {
+      "applied": [],
+      "enabled": true,
+      "installed": false
+    },
     "electron": {
       "applied": [],
       "enabled": true,
@@ -820,6 +827,11 @@
       "installed": false
     },
     "wezterm": {
+      "applied": [],
+      "enabled": true,
+      "installed": false
+    },
+    "wordcraft": {
       "applied": [],
       "enabled": true,
       "installed": false
@@ -1062,6 +1074,62 @@
       "path": "~/.local/lib/appglass/vectorcraft/vk/appglass-vkprobe",
       "status": "absent",
       "what": "the Vulkan device probe (VectorCraft)"
+    },
+    {
+      "adapter": "ck-shim",
+      "implemented": true,
+      "owner": null,
+      "path": "~/.local/share/applications/ai.storyteller.wordcraft.desktop",
+      "status": "absent",
+      "what": "WordCraft shim launcher"
+    },
+    {
+      "adapter": "ck-shim",
+      "implemented": true,
+      "owner": null,
+      "path": "~/.local/bin/appglass-wordcraft",
+      "status": "absent",
+      "what": "WordCraft launch wrapper"
+    },
+    {
+      "adapter": "ck-shim",
+      "implemented": true,
+      "owner": null,
+      "path": "~/.local/lib/appglass/wordcraft/appglass-ck.so",
+      "status": "absent",
+      "what": "the colour-key shim (WordCraft)"
+    },
+    {
+      "adapter": "ck-shim",
+      "implemented": true,
+      "owner": null,
+      "path": "~/.local/lib/appglass/wordcraft/appglass-ck.c",
+      "status": "absent",
+      "what": "the colour-key shim source (WordCraft)"
+    },
+    {
+      "adapter": "ck-shim",
+      "implemented": true,
+      "owner": null,
+      "path": "~/.local/lib/appglass/wordcraft/vk/libappglass-vk.so",
+      "status": "absent",
+      "what": "the Vulkan glass layer (WordCraft)"
+    },
+    {
+      "adapter": "ck-shim",
+      "implemented": true,
+      "owner": null,
+      "path": "~/.local/lib/appglass/wordcraft/vk/appglass-vk.json",
+      "status": "absent",
+      "what": "the Vulkan glass layer manifest (WordCraft)"
+    },
+    {
+      "adapter": "ck-shim",
+      "implemented": true,
+      "owner": null,
+      "path": "~/.local/lib/appglass/wordcraft/vk/appglass-vkprobe",
+      "status": "absent",
+      "what": "the Vulkan device probe (WordCraft)"
     },
     {
       "adapter": "electron-hook",

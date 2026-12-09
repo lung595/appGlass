@@ -285,6 +285,51 @@
    "evidence": "tests/test_vectorcraft.py, docs/routes.md#localsend-and-artcraft-colour-key-shim"
   },
   {
+   "app": "PhotoCraft 0.24.4",
+   "toolkit": "egui / wgpu",
+   "family": "egui",
+   "route": "generic ck-shim GPU route (ArtCraft's Vulkan colour-key layer) with keys learned by its check; on by default, live per app after its check. Its hidden check at 0.60 on its first screen: content 153 for 153, text opaque",
+   "tested": "earlier",
+   "result": "glass",
+   "evidence": "tests/test_egui.py, docs/routes.md#any-egui-app-on-wgpu-generic-colour-key-layer"
+  },
+  {
+   "app": "PdfCraft 0.23.2",
+   "toolkit": "egui / wgpu",
+   "family": "egui",
+   "route": "generic ck-shim GPU route (ArtCraft's Vulkan colour-key layer) with keys learned by its check; on by default, live per app after its check. Its hidden check at 0.60 on its first screen: content 153 for 153, text opaque",
+   "tested": "earlier",
+   "result": "glass",
+   "evidence": "tests/test_egui.py, docs/routes.md#any-egui-app-on-wgpu-generic-colour-key-layer"
+  },
+  {
+   "app": "GridCraft 0.20.0",
+   "toolkit": "egui / wgpu",
+   "family": "egui",
+   "route": "generic ck-shim GPU route (ArtCraft's Vulkan colour-key layer) with keys learned by its check; on by default, live per app after its check. Its hidden check at 0.60 on its first screen: content 153 for 153, text opaque",
+   "tested": "earlier",
+   "result": "glass",
+   "evidence": "tests/test_egui.py, docs/routes.md#any-egui-app-on-wgpu-generic-colour-key-layer"
+  },
+  {
+   "app": "SoundCraft 0.21.0",
+   "toolkit": "egui / wgpu",
+   "family": "egui",
+   "route": "generic ck-shim GPU route (ArtCraft's Vulkan colour-key layer) with keys learned by its check; on by default, live per app after its check. Its hidden check at 0.60 on its first screen: content 153 for 153, text opaque",
+   "tested": "earlier",
+   "result": "glass",
+   "evidence": "tests/test_egui.py, docs/routes.md#any-egui-app-on-wgpu-generic-colour-key-layer"
+  },
+  {
+   "app": "WordCraft 0.20.2",
+   "toolkit": "egui / wgpu",
+   "family": "wordcraft",
+   "route": "ck-shim GPU route (ArtCraft's Vulkan colour-key layer) with its own dark keys, no CPU route; on by default, live after its check. Its hidden check (appglass verify) at 0.75: background 191 for 191, 245362 opaque text px; the page stays opaque",
+   "tested": "earlier",
+   "result": "glass",
+   "evidence": "tests/test_wordcraft.py, docs/routes.md#localsend-and-artcraft-colour-key-shim"
+  },
+  {
    "app": "Feishin (flatpak)",
    "toolkit": "Electron",
    "family": "feishin",
