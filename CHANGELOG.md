@@ -4,6 +4,13 @@ All notable changes to appGlass are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 The project uses [Semantic Versioning](https://semver.org/).
 
+## [0.1.12] - 2026-12-09
+
+### Fixed
+
+- **WinBoat shows its pages again.** WinBoat draws two blurred gradient balls, larger than the window, behind its pages. Since 0.1.11 a full-window gradient is cleared as the page's backdrop, and it was then also taken for an opaque page laid over the window, so everything beside it was hidden: only the title bar was left on the glass. A gradient backdrop is now cleared and hides nothing.
+- **A gradient laid behind the page is cleared too.** WinBoat's setup screen lays a large gradient (z-index -10, 90% x 80% of the window) behind its card, and its hidden check read 247 where it expects 191, so WinBoat stayed opaque. A gradient with a negative z-index over half the window is now a backdrop as well.
+
 ## [0.1.11] - 2026-12-09
 
 ### Added
@@ -284,6 +291,7 @@ The first release.
 - **The hidden check leaves no private dir behind** when the app left read-only dirs in it
   (Dux unpacks its QML read-only into the runtime dir).
 
+[0.1.12]: https://github.com/lung595/appGlass/releases/tag/v0.1.12
 [0.1.11]: https://github.com/lung595/appGlass/releases/tag/v0.1.11
 [0.1.10]: https://github.com/lung595/appGlass/releases/tag/v0.1.10
 [0.1.9]: https://github.com/lung595/appGlass/releases/tag/v0.1.9
