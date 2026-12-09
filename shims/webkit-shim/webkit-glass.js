@@ -94,11 +94,14 @@
     if (popup(el, cs, r)) { el.setAttribute("data-agl-pop", ""); return false; }
     el.removeAttribute("data-agl-pop");
     var c = parse(cs.backgroundColor);
-    // a gradient over the whole window (Proton Pass's welcome page): the page's own
+    // a gradient over the whole window (Proton Pass's welcome page), or one laid behind the
+    // page (negative z-index) over half of it (WinBoat's setup card): the page's own
     // backdrop, glass in its place; a picture (url()) stays. A backdrop covers nothing
     // (WinBoat's blurred gradient balls sit behind its pages): no cover()
+    var behind = (cs.position === "fixed" || cs.position === "absolute") && +cs.zIndex < 0 &&
+        r.width * r.height >= innerWidth * innerHeight * 0.5;
     if (cs.backgroundImage !== "none" && !/url\(/.test(cs.backgroundImage) &&
-        r.width >= innerWidth * 0.9 && r.height >= innerHeight * 0.9) {
+        (behind || (r.width >= innerWidth * 0.9 && r.height >= innerHeight * 0.9))) {
       el.setAttribute("data-agl", "clear");
       return true;
     }

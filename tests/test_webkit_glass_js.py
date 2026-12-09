@@ -120,6 +120,12 @@ class Backdrop(unittest.TestCase):
         out = subprocess.run(["node", "-e", BACKDROP, JS], capture_output=True, text=True, check=True)
         self.assertEqual(json.loads(out.stdout), ["clear/false", "null/false", "null/false"])
 
+    def test_a_gradient_behind_the_page_over_most_of_it_is_cleared(self):
+        # 85% x 85% of the window, z-index -10 (WinBoat's setup card)
+        js = BACKDROP.replace("[[grad, 1000]", "[[grad, 850]")
+        out = subprocess.run(["node", "-e", js, JS], capture_output=True, text=True, check=True)
+        self.assertEqual(json.loads(out.stdout), ["clear/false", "null/false", "null/false"])
+
 
 if __name__ == "__main__":
     unittest.main()
