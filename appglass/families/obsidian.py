@@ -38,6 +38,9 @@ CODE_TINT = 0.04       # --background-primary-alt (code blocks) over the content
 TAB_TINT = 0.06        # --tab-background-active over the tab bar
 PRINT_TARGET = 4.5     # WCAG AA on paper (Obsidian's PDF export)
 PRINT_TEXT_TARGET = 11.0  # body text: near black, the DMS hue kept
+PRINT_MUTED_TARGET = 7.0  # muted text, list markers, icons: WCAG AAA on paper
+# fields, hovers and borders on paper: the body text colour this far toward white
+PRINT_FIELD, PRINT_HOVER, PRINT_BORDER = 0.94, 0.88, 0.75
 
 # Obsidian's named colours. Syntax highlighting (--code-operator/tag red,
 # -value purple, -important orange, -keyword pink, -function yellow, -string
@@ -306,13 +309,17 @@ def print_colours(c):
         return readable(c[role], "#ffffff", 1.0, target)
 
     accent = on_paper("accent", PRINT_TARGET)
+    normal = on_paper("normal", PRINT_TEXT_TARGET)
     return {
-        "normal": on_paper("normal", PRINT_TEXT_TARGET),
-        "muted": on_paper("muted", 7.0),
+        "normal": normal,
+        "muted": on_paper("muted", PRINT_MUTED_TARGET),
         "faint": on_paper("faint", PRINT_TARGET),
         "accent": accent,
         "error": on_paper("error", PRINT_TARGET),
-        "on_accent": readable(c["on_accent"], accent, 1.0, TARGET),
+        "on_accent": readable(c["on_accent"], accent, 1.0, PRINT_TARGET),
+        "field": mix(normal, "#ffffff", PRINT_FIELD),
+        "hover": mix(normal, "#ffffff", PRINT_HOVER),
+        "border": mix(normal, "#ffffff", PRINT_BORDER),
         "accents": {k: readable(v, "#ffffff", 1.0, PRINT_TARGET)
                     for k, v in c["accents"].items()},
     }
@@ -455,10 +462,10 @@ body .workspace-tab-header-container .workspace-tab-header.is-highlighted .works
     --tab-background-active: rgba(%(tint)s, %(tab_tint)s);
     --ribbon-background: #ffffff;
     --ribbon-background-collapsed: #ffffff;
-    --background-modifier-form-field: #f2f2f2;
-    --background-modifier-border: #c8c8c8;
-    --interactive-normal: #f2f2f2;
-    --interactive-hover: #e6e6e6;
+    --background-modifier-form-field: %(field)s;
+    --background-modifier-border: %(border)s;
+    --interactive-normal: %(field)s;
+    --interactive-hover: %(hover)s;
     --interactive-accent: %(accent)s;
     --interactive-accent-hover: %(accent)s;
     --text-on-accent: %(on_accent)s;
