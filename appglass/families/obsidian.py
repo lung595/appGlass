@@ -36,6 +36,11 @@ SNIPPET = "appglass"
 CONFIG_DIR = ".obsidian"
 CODE_TINT = 0.04       # --background-primary-alt (code blocks) over the content
 TAB_TINT = 0.06        # --tab-background-active over the tab bar
+PRINT_TARGET = 4.5     # WCAG AA on paper (Obsidian's PDF export)
+PRINT_TEXT_TARGET = 11.0  # body text: near black, the DMS hue kept
+PRINT_MUTED_TARGET = 7.0  # muted text, list markers, icons: WCAG AAA on paper
+# fields, hovers and borders on paper: the body text colour this far toward white
+PRINT_FIELD, PRINT_HOVER, PRINT_BORDER = 0.94, 0.88, 0.75
 
 # Obsidian's named colours. Syntax highlighting (--code-operator/tag red,
 # -value purple, -important orange, -keyword pink, -function yellow, -string
@@ -285,6 +290,41 @@ def colours(ctx):
     }
 
 
+def _accent_vars(accents, indent="  "):
+    return "".join(
+        "%s--color-%s: %s;\n%s--color-%s-rgb: %s;\n"
+        % (indent, k, accents[k], indent, k, _rgb(accents[k])) for k in ACCENTS)
+
+
+def print_colours(c):
+    """The paper palette for Obsidian's PDF export.
+
+    The export builds a hidden window whose body it forces to theme-light, and
+    it copies the vault's snippets into that window. The glass palette is made
+    for a translucent surface, so on white paper its light text and accents
+    disappear. These values keep the DMS hues but sit on the paper side of the
+    contrast.
+    """
+    def on_paper(role, target):
+        return readable(c[role], "#ffffff", 1.0, target)
+
+    accent = on_paper("accent", PRINT_TARGET)
+    normal = on_paper("normal", PRINT_TEXT_TARGET)
+    return {
+        "normal": normal,
+        "muted": on_paper("muted", PRINT_MUTED_TARGET),
+        "faint": on_paper("faint", PRINT_TARGET),
+        "accent": accent,
+        "error": on_paper("error", PRINT_TARGET),
+        "on_accent": readable(c["on_accent"], accent, 1.0, PRINT_TARGET),
+        "field": mix(normal, "#ffffff", PRINT_FIELD),
+        "hover": mix(normal, "#ffffff", PRINT_HOVER),
+        "border": mix(normal, "#ffffff", PRINT_BORDER),
+        "accents": {k: readable(v, "#ffffff", 1.0, PRINT_TARGET)
+                    for k, v in c["accents"].items()},
+    }
+
+
 def snippet(ctx):
     c = colours(ctx)
     lv = ctx.levels
@@ -347,9 +387,8 @@ body.theme-dark, body.theme-light {
   --tooltip-color: %(on_menu)s;
   --ag-menu-error: %(error_on_menu)s;
 %(accent_vars)s}
-""" % dict(c, accent_vars="".join(
-               "  --color-%s: %s;\n  --color-%s-rgb: %s;\n" % (k, c["accents"][k], k, _rgb(c["accents"][k]))
-               for k in ACCENTS), scheme="dark" if c["dark"] else "light", mono0=mono0, mono100=mono100,
+""" % dict(c, accent_vars=_accent_vars(c["accents"]),
+           scheme="dark" if c["dark"] else "light", mono0=mono0, mono100=mono100,
            tint=tint, code_tint=CODE_TINT, tab_tint=TAB_TINT)
     rules = """\
 /* 1. every full-size layout layer is clear, so alphas never stack */
@@ -399,7 +438,69 @@ body .workspace-tab-header-container .workspace-tab-header.is-highlighted .works
   color: var(--tab-text-color-focused-highlighted);
 }
 """
-    return head + vars_ + rules
+    p = print_colours(c)
+    print_vars = """\
+/* PDF export: Obsidian builds a hidden print window and forces its body to
+   theme-light, so the glass palette above would put its light text on white
+   paper. Restore a paper palette here; the screen keeps the glass. */
+@media print {
+  body.theme-dark, body.theme-light {
+    color-scheme: light;
+    --ag-content: #ffffff;
+    --ag-bar: #ffffff;
+    --ag-bar-over-content: #ffffff;
+    --ag-menu: #ffffff;
+    --mono-rgb-0: 0, 0, 0;
+    --mono-rgb-100: 255, 255, 255;
+    --background-primary: #ffffff;
+    --background-primary-alt: rgba(%(tint)s, %(code_tint)s);
+    --background-secondary: #ffffff;
+    --background-secondary-alt: #ffffff;
+    --titlebar-background: #ffffff;
+    --titlebar-background-focused: #ffffff;
+    --tab-container-background: #ffffff;
+    --tab-background-active: rgba(%(tint)s, %(tab_tint)s);
+    --ribbon-background: #ffffff;
+    --ribbon-background-collapsed: #ffffff;
+    --background-modifier-form-field: %(field)s;
+    --background-modifier-border: %(border)s;
+    --interactive-normal: %(field)s;
+    --interactive-hover: %(hover)s;
+    --interactive-accent: %(accent)s;
+    --interactive-accent-hover: %(accent)s;
+    --text-on-accent: %(on_accent)s;
+    --text-normal: %(normal)s;
+    --text-muted: %(muted)s;
+    --text-faint: %(faint)s;
+    --code-comment: %(faint)s;
+    --text-accent: %(accent)s;
+    --text-accent-hover: %(accent)s;
+    --text-error: %(error)s;
+    --link-color: %(accent)s;
+    --link-color-hover: %(accent)s;
+    --link-external-color: %(accent)s;
+    --link-external-color-hover: %(accent)s;
+    --list-marker-color: %(muted)s;
+    --icon-color: %(muted)s;
+    --icon-color-hover: %(normal)s;
+    --icon-color-active: %(accent)s;
+    --icon-color-focused: %(normal)s;
+    --icon-opacity: 1;
+    --icon-opacity-hover: 1;
+    --icon-opacity-active: 1;
+    --callout-quote: %(muted)s;
+    --notice-color: %(normal)s;
+    --tooltip-color: %(normal)s;
+    --ag-menu-error: %(error)s;
+%(accent_vars)s  }
+  /* never print the glass: the page is paper, not the desktop wallpaper */
+  html, body, .print, .print .markdown-preview-view {
+    background-color: #ffffff !important;
+  }
+}
+""" % dict(p, accent_vars=_accent_vars(p["accents"], "    "), tint=_rgb(p["normal"]),
+           code_tint=CODE_TINT, tab_tint=TAB_TINT)
+    return head + vars_ + rules + print_vars
 
 
 def _owned(ctx, path):

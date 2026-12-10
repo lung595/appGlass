@@ -31,7 +31,12 @@ APPEARANCE = json.dumps({"theme": "obsidian", "accentColor": "",
 
 
 def css_vars(css):
-    return dict(re.findall(r"--([a-z0-9-]+):\s*([^;]+);", css))
+    """The screen block's variables (the print block repeats the names)."""
+    return dict(re.findall(r"--([a-z0-9-]+):\s*([^;]+);", css.split("@media print", 1)[0]))
+
+
+def print_vars(css):
+    return dict(re.findall(r"--([a-z0-9-]+):\s*([^;]+);", css.split("@media print", 1)[1]))
 
 
 class Obsidian(unittest.TestCase):
@@ -706,6 +711,42 @@ class Obsidian(unittest.TestCase):
         self.apply()
         self._check_readable("#101418", "#1e2226", "#e0e2e8")
 
+    def test_pdf_export_gets_paper_colours(self):
+        """Obsidian's PDF export forces its hidden print window to theme-light:
+        the snippet must not put the dark glass text on white paper."""
+        self.apply()
+        css = self.css()
+        # the screen palette is still the glass one
+        v = css_vars(css)
+        self.assertEqual(v["background-primary"], "var(--ag-content)")
+        self.assertEqual(v["text-normal"], "#e0e2e8")
+        self._check_paper(css)
+
+    def _check_paper(self, css):
+        self.assertIn("@media print", css)
+        self.assertLess(css.index("body.theme-dark, body.theme-light {"),
+                        css.index("@media print"))
+        p = print_vars(css)
+        # every screen variable is overridden on paper: none keeps its glass colour
+        self.assertEqual(set(p), set(css_vars(css)))
+        self.assertEqual(p["ag-content"], "#ffffff")
+        self.assertEqual(p["background-primary"], "#ffffff")
+        self.assertEqual(p["mono-rgb-0"], "0, 0, 0")
+        self.assertEqual(p["mono-rgb-100"], "255, 255, 255")
+        self.assertRegex(css, r"html, body, \.print, \.print \.markdown-preview-view \{\s*"
+                              r"background-color: #ffffff !important;")
+        # every text, text-derived and named colour is readable on white
+        for k in TEXT_VARS:
+            self.assertRegex(p[k], r"^#[0-9a-f]{6}$", k)
+            self.assertGreaterEqual(core.contrast(p[k], "#ffffff"), fam.PRINT_TARGET, k)
+        self.assertGreaterEqual(core.contrast(p["text-on-accent"], p["interactive-accent"]),
+                                fam.PRINT_TARGET)
+        for k in fam.ACCENTS:
+            self.assertGreaterEqual(core.contrast(p["color-" + k], "#ffffff"),
+                                    fam.PRINT_TARGET, k)
+            self.assertEqual(p["color-%s-rgb" % k],
+                             "%d, %d, %d" % core.hex_to_rgb(p["color-" + k]))
+
     def test_light_mode_readability(self):
         self.sb.cleanup()
         self.sb = Sandbox()
@@ -724,6 +765,7 @@ class Obsidian(unittest.TestCase):
         self.assertEqual(v["text-normal"],
                          core.readable(core.readable("#181c20", "#f7f9ff", 0.6),
                                        pal.get("surface_container"), 0.65))
+        self._check_paper(css)
         self.sb.run("remove")
         self.assertEqual(self.sb.tree_hash(), self.before)
 

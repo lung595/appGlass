@@ -4,6 +4,12 @@ All notable changes to appGlass are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 The project uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased] - Unreleased
+
+### Fixed
+
+- **Obsidian PDF exports stay readable.** The export builds a hidden print window and forces its body to `theme-light`, so the glass snippet's light text and accents landed on white paper and the text seemed to vanish. The generated snippet now ends with an `@media print` block that restores a paper palette (white page, near-black text, accents at 4.5:1 or more on white); the on-screen glass is unchanged.
+
 ## [0.1.13] - 2026-12-09
 
 ### Added
@@ -298,6 +304,7 @@ The first release.
 - **The hidden check leaves no private dir behind** when the app left read-only dirs in it
   (Dux unpacks its QML read-only into the runtime dir).
 
+[Unreleased]: https://github.com/lung595/appGlass/commits/master
 [0.1.13]: https://github.com/lung595/appGlass/releases/tag/v0.1.13
 [0.1.12]: https://github.com/lung595/appGlass/releases/tag/v0.1.12
 [0.1.11]: https://github.com/lung595/appGlass/releases/tag/v0.1.11
