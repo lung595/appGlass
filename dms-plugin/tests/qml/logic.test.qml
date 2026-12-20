@@ -20,6 +20,14 @@ Item {
         t.check("empty plugin data = the appglass defaults", Logic.settingsFromPluginData({}), defaults);
         t.check("the defaults round-trip", Logic.settingsFromPluginData(Logic.pluginDataFromSettings(defaults)), defaults);
         t.check("DEFAULTS give the defaults", Logic.settingsFromPluginData(Logic.DEFAULTS), defaults);
+        t.check("xray auto by default, off when switched off", [Logic.settingsFromPluginData({}).xray, Logic.settingsFromPluginData({
+                "xrayAuto": false
+            }).xray, Logic.settingsFromPluginData({
+                "xrayAuto": "no"
+            }).xray], ["auto", "off", "auto"]);
+        t.check("xray from appglass", [Logic.pluginDataFromSettings({
+                "xray": "off"
+            }).xrayAuto, Logic.pluginDataFromSettings({}).xrayAuto], [false, true]);
         // the unfocused fade is gone (0.1.4): its old keys are neither read nor synced
         t.check("old fade keys dropped", Logic.settingsFromPluginData({
             "inactiveEnabled": false,

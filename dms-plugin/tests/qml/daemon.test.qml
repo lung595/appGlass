@@ -151,8 +151,11 @@ Item {
                     root.fresh(true);
                     t.check("seeded start syncs", Proc.calls.map(c => c.id), [Logic.SYNC_ID]);
                     t.check("seeded start: no switch", Proc.calls[0].command, Logic.syncArgv(root.bin, root.runFile, true));
+                    t.check("version stored only once the sync worked", root.pdata().version, undefined);
                     Proc.flush();
                     t.check("the defaults", root.lastSyncSettings(), root.defaults);
+                    t.check("an update: the start sync's version stored", root.pdata().version, Logic.VERSION);
+                    t.check("storing it starts no sync", Proc.pendingIds(), [Logic.STATUS_ID]);
                     Proc.flush();
                     root.mark = root.syncs().length;
                     // the same settings saved again: nothing to do

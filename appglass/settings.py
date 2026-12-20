@@ -7,6 +7,7 @@ validated. A missing file means the defaults below.
     {"version": 1, "enabled": true,
      "levels": {"content": null, "bar": null},
      "fallback": {"mode": "opaque", "value": 0.70},
+     "xray": "auto",
      "apps": {"steam": {"enabled": false, "route": "cdp"}}}
 
 levels.content  null = follow DMS (the Glass blur window rule opacity, then
@@ -16,6 +17,9 @@ fallback.mode   how niri treats windows appglass cannot glass:
                 "opaque" (default): a catch-all opacity 1.0, text sharp;
                 "value": a catch-all opacity fallback.value (0.50..1.00);
                 "off": no rule, the DMS opacity applies to them
+xray            "auto" (default): appglass.kdl gives windows xray blur (the
+                wallpaper, blurred once), floating windows non-xray, the DMS
+                bar and dock xray; "off": no xray rule, DMS's choice applies
 apps.<key>      {"enabled": bool, "route": str}: per app or family switch
                 (key = a family/adapter name or a detected app key).
                 Forced and Mod families are on by default and go live once
@@ -35,6 +39,7 @@ import re
 
 VERSION = 1
 FALLBACK_MODES = ("opaque", "value", "off")
+XRAY_MODES = ("auto", "off")
 _KEY = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._+-]{0,127}$")
 PLUGIN_ID = "appGlass"
 
@@ -43,6 +48,7 @@ DEFAULTS = {
     "enabled": True,
     "levels": {"content": None, "bar": None},
     "fallback": {"mode": "opaque", "value": 0.70},
+    "xray": "auto",
     "apps": {},
 }
 
@@ -111,6 +117,11 @@ def validate(obj):
         "mode": mode,
         "value": _num(fb.get("value", 0.70), "fallback.value", 0.5, 1.0),
     }
+    xray = obj.get("xray", "auto")
+    if xray not in XRAY_MODES:
+        raise SettingsError("xray must be one of %s, not %s"
+                            % ("/".join(XRAY_MODES), json.dumps(xray)))
+    out["xray"] = xray
     apps = _obj(obj.get("apps", {}), "apps")
     for k, a in apps.items():
         if not _KEY.match(k):

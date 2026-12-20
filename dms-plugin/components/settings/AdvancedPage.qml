@@ -2,8 +2,10 @@ import QtQuick
 import qs.Common
 import qs.Widgets
 import qs.DCommon.Widgets
+import qs.Modules.Plugins
 
-// Advanced: the CLI's learn, adopt, report and uninstall, run by the daemon.
+// Advanced: xray auto (the blur rules appglass.kdl gives niri), then the
+// CLI's learn, adopt, report and uninstall, run by the daemon.
 // Adopt and Uninstall ask first; one action runs at a time. A question
 // left open is dropped as soon as the page changes (another category, a
 // search), so it never waits armed for a later visit.
@@ -29,6 +31,16 @@ CategoryPage {
     function run(name) {
         page.asking = "";
         page.host.runAction(name);
+    }
+
+    ToggleSetting {
+        objectName: "xrayToggle"
+        visible: page.view.shown("xrayToggle")
+        settingKey: "xrayAuto"
+        enabled: !page.host.gone
+        label: page.view.label("xrayToggle")
+        description: page.view.help("xrayToggle")
+        defaultValue: true
     }
 
     ActionRow {

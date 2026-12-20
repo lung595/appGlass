@@ -9,5 +9,6 @@
     "bar": null,
     "content": null
   },
-  "version": 1
+  "version": 1,
+  "xray": "auto"
 }

@@ -225,6 +225,10 @@ PluginComponent {
             // what was owed is applied (unless more came meanwhile)
             if (!root.runNoSwitch && !root.again && root.pending() === true)
                 root.save("syncPending", false);
+            // an update: this sync applied the new version's rules (stored
+            // after it: settingsText leaves it out, so no sync follows)
+            if (root.service.loadPluginData(Logic.PLUGIN_ID, "version", "") !== Logic.VERSION)
+                root.save("version", Logic.VERSION);
             root.publish(lastErrorVar, "");
             root.publish(lastSyncVar, new Date().toISOString());
             if (root.announce)
