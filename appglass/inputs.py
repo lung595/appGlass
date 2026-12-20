@@ -31,6 +31,7 @@ import os
 import re
 import stat
 import sys
+import time
 
 VERSION = 1
 SKIP = ("/proc/", "/sys/", "/dev/")
@@ -74,7 +75,8 @@ def sig(p, full=True):
 
 def key(env, argv):
     e = sorted((k, v) for k, v in env.environ.items() if ENV_RX.match(k))
-    doc = [VERSION, list(argv), e, sys.executable]
+    # the day too: engine.retry() checks an unverifiable app again a day later
+    doc = [VERSION, list(argv), e, sys.executable, time.strftime("%Y-%m-%d")]
     return hashlib.sha256(json.dumps(doc).encode()).hexdigest()
 
 

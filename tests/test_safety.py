@@ -771,6 +771,29 @@ class HandEditOfOwned(Base):
         self.assertFalse(os.path.exists(self.owned() + ".appglass-changed.1"), err)
         self.assertEqual(err.count("your version saved as"), 1, err)
 
+    def test_remove_saves_a_hand_edit_aside(self):
+        self.apply()
+        with open(self.owned(), "ab") as f:
+            f.write(b"# my tweak\n")
+        mine = self.sb.readb(self.owned())
+        code, out, err = self.sb.run("remove")
+        self.assertEqual(code, 0, err)
+        self.assertFalse(os.path.lexists(self.owned()))
+        self.assertEqual(self.sb.readb(self.owned() + ".appglass-changed"), mine)
+        self.assertIn("your version saved as", err)
+
+    def test_state_saves_the_same_bytes_once(self):
+        self.apply()
+        st = core.State(self.env)
+        st.save()
+        a = os.stat(self.state_json)
+        st.save()
+        b = os.stat(self.state_json)
+        self.assertEqual((a.st_ino, a.st_mtime_ns), (b.st_ino, b.st_mtime_ns))
+        st.data["auto"] = not st.data.get("auto")
+        st.save()
+        self.assertNotEqual(os.stat(self.state_json).st_ino, a.st_ino)
+
     def test_a_hand_edit_of_settings_is_no_aside(self):
         self.assertEqual(self.sb.run("set", "fallback.mode", "off")[0], 0)
         sp = self.sb.cfg("appglass", "settings.json")

@@ -467,6 +467,7 @@ class State:
         self.save_guard = None  # raises before a save over a lost state
         self.event_guard = None  # raises in an event run (App.no_event)
         self.saved = self.records()  # what the last save (or the load) held
+        self._written = None         # the bytes this process last wrote
 
     def settle(self):
         """A record saved as pending (Engine.commit records a file before it
@@ -601,7 +602,13 @@ class State:
             if not self.data["state_parents"]:
                 self.data["state_parents"] = created
         data = (json.dumps(self.data, indent=2, sort_keys=True) + "\n").encode()
+        if data == self._written and os.path.isfile(self.path):
+            # the bytes this run last wrote (commit saves once per planned
+            # file): no rewrite, no fsync
+            self.saved = now
+            return
         _atomic_write(self.path, data)
+        self._written = data
         self.saved = now
 
     def unnamed_backups(self):
@@ -2006,6 +2013,15 @@ class App:
                 self.warn("%s changed since appglass created it; kept as is" % p)
                 return
             if rec.get("how") == "owned" or not diverged:
+                if (diverged and rec.get("how") == "owned" and sha(cur) != rec.get("sha256")
+                        and not rec.get("cut") and not (rec.get("meta") or {}).get("artifact")
+                        and not _saved_aside(p, cur)):
+                    # edited by hand since apply: the hand version saved
+                    # beside it first, as apply does
+                    keep = _aside_name(self.env, p)
+                    _write_durable(keep, cur)
+                    self.warn("%s changed by hand since apply; removed, your version "
+                              "saved as %s" % (self.env.tilde(p), self.env.tilde(keep)))
                 os.remove(p)
                 return
             if rec.get("how") == "json":
