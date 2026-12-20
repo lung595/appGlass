@@ -140,11 +140,9 @@ PluginComponent {
     function requestSync(reason, waitMs) {
         if (root.uninstalled)
             return false;
-        if (root.sweeping) {
-            // kept: synced if the remove fails
-            root.again = true;
+        // a failed remove syncs the plugin data as it is then (removeDone)
+        if (root.sweeping)
             return false;
-        }
         if (!root.ready) {
             if (!root.seeding && root.bin)
                 root.seed(root.keepOnSeed());
@@ -209,10 +207,10 @@ PluginComponent {
         const noSwitch = root.startSync && root.pending() !== true;
         root.startSync = false;
         root.runNoSwitch = noSwitch;
-        Proc.runCommand(Logic.SYNC_ID, Logic.syncArgv(root.bin, root.settingsFile, noSwitch), (out, code) => root.syncDone(out, code), 0, Logic.SYNC_TIMEOUT_MS, root);
+        Proc.runCommand(Logic.SYNC_ID, Logic.syncArgv(root.bin, root.settingsFile, noSwitch), (out, code, timedOut) => root.syncDone(out, code, timedOut), 0, Logic.SYNC_TIMEOUT_MS, root);
     }
 
-    function syncDone(output, exitCode) {
+    function syncDone(output, exitCode, timedOut) {
         root.busy = false;
         if (root.uninstalled || root.sweeping) {
             root.announce = false;
@@ -233,6 +231,9 @@ PluginComponent {
             root.publish(lastSyncVar, new Date().toISOString());
             if (root.announce)
                 ToastService.showInfo("appGlass: re-applied");
+        } else if (timedOut === true) {
+            // Proc stopped it (exit 124): its last line is no reason
+            root.fail("appglass sync took more than " + Logic.SYNC_TIMEOUT_MS / 1000 + " s and was stopped: Re-apply to try again");
         } else {
             root.fail(Logic.errorText(output, exitCode));
         }
@@ -368,9 +369,9 @@ PluginComponent {
     // Uninstall: no sync may run beside or after `appglass remove` (the
     // core lock only queues it: it would write the glass back). A sync
     // waiting for its debounce or queued is dropped, one running is waited
-    // for, and none starts again (sweeping); a change meanwhile is kept
-    // (again) for when the remove fails. Then `appglass remove`; once it
-    // worked, the plugin link (`appglass plugin remove`).
+    // for, and none starts again (sweeping); a change meanwhile is in the
+    // plugin data, synced from there if the remove fails. Then `appglass
+    // remove`; once it worked, the plugin link (`appglass plugin remove`).
     function runAction(name) {
         const argv = root.bin ? Logic.actionArgv(name, root.bin) : null;
         const retry = name === "uninstall" && root.interrupted;
@@ -391,9 +392,6 @@ PluginComponent {
             // must not seed and sync the glass back (the callback of a
             // remove whose owner is gone never comes)
             root.save("uninstallState", "removing");
-            // a sync waiting for its debounce: kept for a failed remove
-            if (debounce.running)
-                root.again = true;
             debounce.stop();
             root.announce = false;
             if (root.busy) {
@@ -421,8 +419,8 @@ PluginComponent {
         if (exitCode !== 0) {
             // remove stopped (what it restored before stopping is back to
             // the original): the glass and the syncs go on, from a sync now
-            // that sets the glass up again (what changed meanwhile, `again`,
-            // goes with it)
+            // that sets the glass up again (what changed meanwhile goes with
+            // it: the sync reads the plugin data)
             root.sweeping = false;
             root.again = false;
             root.save("uninstallState", "");
@@ -553,6 +551,20 @@ PluginComponent {
     FileView {
         id: windowRules
         path: root.configHome + "/niri/dms/windowrules.kdl"
+        watchChanges: true
+        printErrors: false
+        onFileChanged: {
+            reload();
+            if (!root.busy)
+                root.refreshStatus();
+        }
+    }
+
+    // appglass-sync.service (an app installed, a theme change) re-applies on
+    // its own: its state.json write shows the new status
+    FileView {
+        id: cliState
+        path: (Quickshell.env("XDG_STATE_HOME") || (root.home + "/.local/state")) + "/appglass/state.json"
         watchChanges: true
         printErrors: false
         onFileChanged: {

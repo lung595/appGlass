@@ -303,12 +303,13 @@ function withoutPlugin(pluginSettings, pluginId) {
     return next;
 }
 
+// through cliArgv too: a failure's reason (stderr) reaches the error line
 function statusArgv(bin) {
-    return [bin, "status", "--json"];
+    return cliArgv(bin, ["status", "--json"]);
 }
 
 function getArgv(bin) {
-    return [bin, "get"];
+    return cliArgv(bin, ["get"]);
 }
 
 // A command's output as trimmed, non-empty lines
@@ -342,9 +343,17 @@ function errorText(output, exitCode) {
 // --- status -----------------------------------------------------------------
 
 // `appglass status --json` output -> the document, or null
+// The JSON a command printed: from its first line that starts with "{" (a
+// warning on stderr, merged by cliArgv, may come before it)
+function _jsonText(text) {
+    var s = String(text || "");
+    var i = s.indexOf("\n{");
+    return s.charAt(0) !== "{" && i >= 0 ? s.slice(i + 1) : s;
+}
+
 function parseStatus(text) {
     try {
-        var doc = JSON.parse(String(text || ""));
+        var doc = JSON.parse(_jsonText(text));
         if (doc && typeof doc === "object" && !Array.isArray(doc) && doc.version === 1)
             return doc;
     } catch (e) {}
@@ -353,7 +362,7 @@ function parseStatus(text) {
 
 function parseJson(text) {
     try {
-        return JSON.parse(String(text || ""));
+        return JSON.parse(_jsonText(text));
     } catch (e) {
         return undefined;
     }
