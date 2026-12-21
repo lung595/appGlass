@@ -4,6 +4,13 @@ All notable changes to appGlass are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 The project uses [Semantic Versioning](https://semver.org/).
 
+## [0.1.15] - 2026-12-21
+
+### Fixed
+
+- **The dock no longer covers the bottom of the windows.** 0.1.14 gave the DMS dock xray along with the bar. The dock's layer surface spans the whole bottom edge, tall enough for its magnification, and sits on the Top layer over tiled windows without reserving that height, so with xray niri painted the blurred wallpaper over the bottom of every window (a band of about 100 px with the dock at the bottom). The dock is out of the xray layer rule; the bar and the island keep xray.
+- **The launcher, pop-outs, notifications and OSD blur what is behind them.** With DMS's Xray blur switch on, they showed the blurred wallpaper instead of the windows they open over. appglass.kdl now makes every layer surface non-xray, then gives xray back to the bar and the island only. Floating windows were already non-xray.
+
 ## [0.1.14] - 2026-12-21
 
 ### Changed
@@ -316,6 +323,7 @@ The first release.
   (Dux unpacks its QML read-only into the runtime dir).
 
 [Unreleased]: https://github.com/lung595/appGlass/commits/master
+[0.1.15]: https://github.com/lung595/appGlass/releases/tag/v0.1.15
 [0.1.14]: https://github.com/lung595/appGlass/releases/tag/v0.1.14
 [0.1.13]: https://github.com/lung595/appGlass/releases/tag/v0.1.13
 [0.1.12]: https://github.com/lung595/appGlass/releases/tag/v0.1.12
