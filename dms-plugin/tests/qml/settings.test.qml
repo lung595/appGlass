@@ -133,7 +133,7 @@ Item {
 
     readonly property var glassIds: ["glassToggle", "levelInfo", "summaryInfo", "reapplyButton"]
     readonly property var fallbackIds: ["fallbackMode", "fallbackValue"]
-    readonly property var advancedIds: ["learnButton", "adoptButton", "reportButton", "uninstallButton"]
+    readonly property var advancedIds: ["xrayToggle", "learnButton", "adoptButton", "reportButton", "uninstallButton"]
 
     Component.onCompleted: {
         root.status = JSON.parse(t.readFile("contract/status.json"));
@@ -222,15 +222,20 @@ Item {
             {
                 "run": () => {
                     const p = root.page;
-                    t.check("one match", root.shownAll(root.advancedIds), [false, false, false, true]);
+                    t.check("one match", root.shownAll(root.advancedIds), [false, false, false, false, true]);
                     root.find(p, "searchField").accepted();
                 }
             },
             {
                 "run": () => {
                     const p = root.page;
-                    t.check("Enter: the best match's category, search cleared", [root.find(p, "searchField").text, root.shownAll(root.advancedIds)], ["", [true, true, true, true]]);
+                    t.check("Enter: the best match's category, search cleared", [root.find(p, "searchField").text, root.shownAll(root.advancedIds)], ["", [true, true, true, true, true]]);
                     t.check("advanced only", root.shownAll(["page-advanced", "page-apps", "page-glass"]), [true, false, false]);
+                    t.check("xray auto on by default", root.find(p, "xrayToggle").value, true);
+                    root.find(p, "xrayToggle").value = false;
+                    t.check("xray auto off saved", root.saved("xrayAuto"), false);
+                    root.find(p, "xrayToggle").value = true;
+                    t.check("xray auto on again", root.saved("xrayAuto"), true);
                     // --- Advanced: through the daemon; adopt and uninstall ask first
                     t.press(root.find(p, "learnButton"));
                     t.press(root.find(p, "reportButton"));

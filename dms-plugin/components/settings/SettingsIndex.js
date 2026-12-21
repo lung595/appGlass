@@ -96,6 +96,13 @@ var ENTRIES = [
         "keywords": ["fallback", "opacity", "value", "percent", "translucent"]
     },
     {
+        "id": "xrayToggle",
+        "category": "advanced",
+        "label": "Xray auto",
+        "help": "Windows blur the wallpaper, blurred once (low GPU cost); floating windows blur the windows behind them. Off leaves the blur as DMS sets it",
+        "keywords": ["xray", "blur", "gpu", "power", "performance", "floating", "battery"]
+    },
+    {
         "id": "learnButton",
         "category": "advanced",
         "label": "Learn open windows",

@@ -21,6 +21,7 @@ Item {
     readonly property string bin: dir + "/../bin/appglass"
     readonly property string runFile: "/tmp/fakehome/run/appglass-plugin-settings.json"
     readonly property string rulesPath: "/tmp/fakehome/.config/niri/dms/windowrules.kdl"
+    readonly property string statePath: "/tmp/fakehome/.local/state/appglass/state.json"
     readonly property string rescue: "/tmp/fakehome/.local/share/appglass/cli/bin/appglass"
 
     property var defaults: ({})
@@ -121,7 +122,7 @@ Item {
                         }
                     };
                     root.fresh(false, JSON.stringify(cli));
-                    t.check("first start asks appglass get", Proc.calls.map(c => c.command), [[root.bin, "get"]]);
+                    t.check("first start asks appglass get", Proc.calls.map(c => c.command), [Logic.getArgv(root.bin)]);
                     t.check("nothing synced before the seed", root.syncs().length, 0);
                     Proc.flush();       // get
                     const pd = root.pdata();
@@ -151,8 +152,11 @@ Item {
                     root.fresh(true);
                     t.check("seeded start syncs", Proc.calls.map(c => c.id), [Logic.SYNC_ID]);
                     t.check("seeded start: no switch", Proc.calls[0].command, Logic.syncArgv(root.bin, root.runFile, true));
+                    t.check("version stored only once the sync worked", root.pdata().version, undefined);
                     Proc.flush();
                     t.check("the defaults", root.lastSyncSettings(), root.defaults);
+                    t.check("an update: the start sync's version stored", root.pdata().version, Logic.VERSION);
+                    t.check("storing it starts no sync", Proc.pendingIds(), [Logic.STATUS_ID]);
                     Proc.flush();
                     root.mark = root.syncs().length;
                     // the same settings saved again: nothing to do
@@ -276,6 +280,23 @@ Item {
                     t.check("window rules: status only", Proc.pendingIds(), [Logic.STATUS_ID]);
                     Proc.flush();
                     t.check("no sync for them", root.syncs().length, root.mark);
+                    // --- the CLI re-applied on its own (appglass-sync.service)
+                    FileViewLog.change(root.statePath, "{}\n");
+                }
+            },
+            {
+                "wait": 700,
+                "run": () => {
+                    t.check("the CLI's state changed: status only", Proc.pendingIds(), [Logic.STATUS_ID]);
+                    Proc.flush();
+                    t.check("no sync for it", root.syncs().length, root.mark);
+                    // --- a sync Proc stopped at its timeout (exit 124)
+                    Proc.setResult(Logic.SYNC_ID, "settings: saved ~/.config/appglass/settings.json\n", 124, true);
+                    IpcRegistry.call("appGlass", "sync");
+                    Proc.flush();
+                    t.check("timeout: said so, not the last line", root.vars().lastError, "appglass sync took more than 120 s and was stopped: Re-apply to try again");
+                    Proc.setResult(Logic.SYNC_ID, "", 0);
+                    Proc.flush();       // its status
                     root.d.destroy();
                     root.d = null;
                 }

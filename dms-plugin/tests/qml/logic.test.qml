@@ -20,6 +20,14 @@ Item {
         t.check("empty plugin data = the appglass defaults", Logic.settingsFromPluginData({}), defaults);
         t.check("the defaults round-trip", Logic.settingsFromPluginData(Logic.pluginDataFromSettings(defaults)), defaults);
         t.check("DEFAULTS give the defaults", Logic.settingsFromPluginData(Logic.DEFAULTS), defaults);
+        t.check("xray auto by default, off when switched off", [Logic.settingsFromPluginData({}).xray, Logic.settingsFromPluginData({
+                "xrayAuto": false
+            }).xray, Logic.settingsFromPluginData({
+                "xrayAuto": "no"
+            }).xray], ["auto", "off", "auto"]);
+        t.check("xray from appglass", [Logic.pluginDataFromSettings({
+                "xray": "off"
+            }).xrayAuto, Logic.pluginDataFromSettings({}).xrayAuto], [false, true]);
         // the unfocused fade is gone (0.1.4): its old keys are neither read nor synced
         t.check("old fade keys dropped", Logic.settingsFromPluginData({
             "inactiveEnabled": false,
@@ -111,8 +119,11 @@ Item {
         t.check("capitalise free text", Logic.capitalise("cannot read the settings"), "Cannot read the settings");
         t.check("capitalise keeps the command name", [Logic.capitalise("appglass: sync: boom"), Logic.capitalise("appglass sync failed")], ["appglass: sync: boom", "appglass sync failed"]);
         t.check("start sync argv", Logic.syncArgv("/b/appglass", "/run/f.json", true), ["sh", "-c", "exec \"$0\" \"$@\" 2>&1", "/b/appglass", "sync", "--settings-file", "/run/f.json", "--no-switch"]);
-        t.check("status argv", Logic.statusArgv("/b/appglass"), ["/b/appglass", "status", "--json"]);
-        t.check("get argv", Logic.getArgv("a"), ["a", "get"]);
+        t.check("status argv: stderr too", Logic.statusArgv("/b/appglass"), Logic.cliArgv("/b/appglass", ["status", "--json"]));
+        t.check("get argv: stderr too", Logic.getArgv("a"), Logic.cliArgv("a", ["get"]));
+        t.check("JSON after a warning line", [Logic.parseJson("appglass: warning: x\n{\"a\": 1}\n"), Logic.parseStatus("w\n{\"version\": 1}").version, Logic.parseJson("not json")], [{
+                "a": 1
+            }, 1, undefined]);
         t.check("error: the appglass line", Logic.errorText("apps: 3 glass\nappglass: sync: f rejected\n", 1), "appglass: sync: f rejected");
         t.check("error: the last line", Logic.errorText("one\ntwo\n\n", 1), "two");
         t.check("error: the exit code", Logic.errorText("", 2), "appglass exited with status 2");

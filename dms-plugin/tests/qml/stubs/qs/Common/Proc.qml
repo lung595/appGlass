@@ -16,7 +16,8 @@ import Quickshell.Io
 //             then deletes it, as `appglass sync` reads it
 //   released  every release(id)
 // What a test sets:
-//   results   id -> {output, exitCode}, or a function(command, id) returning one
+//   results   id -> {output, exitCode, timedOut?}, or a function(command, id)
+//             returning one (timedOut: DMS's third callback argument)
 //   defaultResult  the answer for an id without one ({output: "", exitCode: 0})
 //   autoRun   true: launches happen on their debounce timer, like DMS; false:
 //             nothing launches until the test calls flush()
@@ -101,11 +102,12 @@ QtObject {
         return ids.length;
     }
 
-    function setResult(id, output, exitCode) {
+    function setResult(id, output, exitCode, timedOut) {
         const next = Object.assign({}, results);
         next[id] = {
             "output": output === undefined ? "" : output,
-            "exitCode": exitCode === undefined ? 0 : exitCode
+            "exitCode": exitCode === undefined ? 0 : exitCode,
+            "timedOut": timedOut === true
         };
         results = next;
     }
@@ -156,7 +158,8 @@ QtObject {
             r = defaultResult;
         return {
             "output": r.output === undefined ? "" : String(r.output),
-            "exitCode": r.exitCode === undefined ? 0 : r.exitCode
+            "exitCode": r.exitCode === undefined ? 0 : r.exitCode,
+            "timedOut": r.timedOut === true
         };
     }
 
@@ -193,7 +196,7 @@ QtObject {
             }]);
         if (typeof callback === "function") {
             try {
-                callback(r.output, r.exitCode);
+                callback(r.output, r.exitCode, r.timedOut === true);
             } catch (e) {
                 // A warning fails the run, as an error in a real callback should
                 console.warn("Proc stub: callback error for", id, ":", e);

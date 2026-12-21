@@ -10,11 +10,16 @@
 //                             DMS keeps its own plugin switch under that key.
 //   fallbackMode              "opaque" | "value" | "off"
 //   fallbackValuePct          50..100 (fallback.value x 100)
+//   xrayAuto                  bool, default true (settings xray "auto": the
+//                             xray rules in appglass.kdl; off: "off", none)
 //   apps                      {key: {enabled, route?}} (the app list toggles)
 //   levels                    kept as appglass had them (they follow the
 //                             DMS window rule unless set from the CLI)
 //   seeded                    true once the data was taken from `appglass get`
 //   appglassBin               optional path of the appglass command
+//   version                   the VERSION of the last sync that worked
+//                             (every seeded load runs a start sync: an
+//                             update's rules are applied at once)
 // The unfocused fade keys of 0.1.3 and before (inactive*, fallbackInactive)
 // may still be stored: they are no longer read or synced.
 
@@ -47,7 +52,8 @@ var ROUTE_RE = /^[a-z0-9][a-z0-9-]{0,63}$/;
 var DEFAULTS = {
     "glassEnabled": true,
     "fallbackMode": "opaque",
-    "fallbackValuePct": 70
+    "fallbackValuePct": 70,
+    "xrayAuto": true
 };
 
 // The kind of a route (shown next to it in the app list), from its tier
@@ -131,6 +137,7 @@ function settingsFromPluginData(data) {
             "mode": mode,
             "value": _int(d.fallbackValuePct, 50, 100, DEFAULTS.fallbackValuePct) / 100
         },
+        "xray": _bool(d.xrayAuto, true) ? "auto" : "off",
         "apps": _apps(d.apps)
     };
 }
@@ -148,6 +155,7 @@ function pluginDataFromSettings(s) {
         },
         "fallbackMode": FALLBACK_MODES.indexOf(fb.mode) >= 0 ? fb.mode : DEFAULTS.fallbackMode,
         "fallbackValuePct": typeof fb.value === "number" ? _int(fb.value * 100, 50, 100, 70) : 70,
+        "xrayAuto": o.xray !== "off",
         "apps": _apps(o.apps)
     };
 }
@@ -295,12 +303,13 @@ function withoutPlugin(pluginSettings, pluginId) {
     return next;
 }
 
+// through cliArgv too: a failure's reason (stderr) reaches the error line
 function statusArgv(bin) {
-    return [bin, "status", "--json"];
+    return cliArgv(bin, ["status", "--json"]);
 }
 
 function getArgv(bin) {
-    return [bin, "get"];
+    return cliArgv(bin, ["get"]);
 }
 
 // A command's output as trimmed, non-empty lines
@@ -334,9 +343,17 @@ function errorText(output, exitCode) {
 // --- status -----------------------------------------------------------------
 
 // `appglass status --json` output -> the document, or null
+// The JSON a command printed: from its first line that starts with "{" (a
+// warning on stderr, merged by cliArgv, may come before it)
+function _jsonText(text) {
+    var s = String(text || "");
+    var i = s.indexOf("\n{");
+    return s.charAt(0) !== "{" && i >= 0 ? s.slice(i + 1) : s;
+}
+
 function parseStatus(text) {
     try {
-        var doc = JSON.parse(String(text || ""));
+        var doc = JSON.parse(_jsonText(text));
         if (doc && typeof doc === "object" && !Array.isArray(doc) && doc.version === 1)
             return doc;
     } catch (e) {}
@@ -345,7 +362,7 @@ function parseStatus(text) {
 
 function parseJson(text) {
     try {
-        return JSON.parse(String(text || ""));
+        return JSON.parse(_jsonText(text));
     } catch (e) {
         return undefined;
     }

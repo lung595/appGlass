@@ -15,6 +15,14 @@ $XDG_CONFIG_HOME/niri/appglass.kdl holds up to five window-rules, in order:
   fallback "value"  the detected fallback apps at ``opacity <value>``
   games             ``opacity 1.0``, blur off, popups 1.0
 
+Before them, with settings xray "auto" (the default), the xray rules: every
+window blurs the wallpaper niri blurred once per output (xray, cheap), a
+floating window what is behind it (non-xray: it can sit over other
+windows), and the DMS bar and dock the wallpaper too. They win over DMS's
+``xray false`` (the Glass blur rule and its layer-rule), which redoes the
+blur of every window each frame something under it moves. xray "off"
+writes none of them.
+
 App-ids the browserGlass plugin covers are left out of every block (its
 dms-browser-glass.kdl is included later and owns them). config.kdl gets
 ``include optional=true "appglass.kdl"`` right after the line that includes
@@ -109,10 +117,17 @@ def _num(v):
     return "1.0" if float(v) >= 1 else "%.2f" % float(v)
 
 
-def render(app_ids, fallback="off", value=0.70, fallback_ids=(), games=None, blend_ids=()):
+# the DMS layer surfaces that stay on screen at the edges (nothing but the
+# wallpaper behind them): xray. Pop-outs, the launcher, notifications and
+# OSDs keep DMS's choice (they open over windows)
+XRAY_LAYERS = "^dms:(bar|dankisland|dock)$"
+
+
+def render(app_ids, fallback="off", value=0.70, fallback_ids=(), games=None, blend_ids=(),
+           xray=False):
     """The rules file. With the defaults only the glass block (the old file);
     games=() writes the games block with the default game app-ids; blend_ids
-    (glass app-ids) get opacity 0.999."""
+    (glass app-ids) get opacity 0.999; xray writes the xray rules."""
     if fallback not in FALLBACK_MODES:
         raise ValueError("fallback mode %r" % fallback)
     glass = _ids(app_ids)
@@ -121,6 +136,29 @@ def render(app_ids, fallback="off", value=0.70, fallback_ids=(), games=None, ble
         "// removed by appglass remove. Included after dms/windowrules.kdl, so",
         "// these rules win over the global Glass blur rule and the blur stays on.",
     ]
+    if xray:
+        lines += [
+            "",
+            "// xray: windows blur the wallpaper niri blurred once (cheap); floating",
+            "// windows blur what is behind them; the DMS bar and dock the wallpaper",
+            "window-rule {",
+            "    background-effect {",
+            "        xray true",
+            "    }",
+            "}",
+            "window-rule {",
+            "    match is-floating=true",
+            "    background-effect {",
+            "        xray false",
+            "    }",
+            "}",
+            "layer-rule {",
+            "    match namespace=%s" % _kdl_string(XRAY_LAYERS),
+            "    background-effect {",
+            "        xray true",
+            "    }",
+            "}",
+        ]
     if fallback == "opaque":
         lines += [
             "",
@@ -277,6 +315,7 @@ def rule_inputs(app):
     return {
         "fallback": fb.get("mode", "opaque"),
         "value": fb.get("value", 0.70),
+        "xray": app.settings.get("xray", "auto") == "auto",
         "blend_ids": blend,
         "fallback_ids": list(fallback_ids),
         "games": list(game_ids),

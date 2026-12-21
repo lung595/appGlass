@@ -406,6 +406,20 @@ class Cache(unittest.TestCase):
         finally:
             os.utime(src, ns=(st.st_atime_ns, st.st_mtime_ns))
 
+    def test_a_new_day_runs_in_full(self):
+        """engine.retry() checks an unverifiable app again a day later: the
+        no-change digest keys the day"""
+        from appglass import inputs
+        env = core.Env(self.w.sb.env)
+        today = inputs.key(env, list(self.HOOK))
+        real = time.strftime
+        time.strftime = lambda f, *a: "2099-01-01" if f == "%Y-%m-%d" else real(f, *a)
+        try:
+            self.assertNotEqual(inputs.key(env, list(self.HOOK)), today)
+        finally:
+            time.strftime = real
+        self.assertEqual(inputs.key(env, list(self.HOOK)), today)
+
     @staticmethod
     def _time(fn):
         t = time.perf_counter()

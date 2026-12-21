@@ -61,6 +61,7 @@ What the apps appglass cannot glass look like.
 
 ## Advanced
 
+- **Xray auto** (on by default): windows blur the wallpaper, which niri blurs once (low GPU cost); floating windows blur the windows behind them; the DMS bar and dock blur the wallpaper. Off writes none of these rules: the blur is as DMS sets it. Same as `"xray": "auto"` or `"off"` in appglass's settings.
 - **Learn open windows**: records the toolkit of each open window, so an app the static read could not place gets the right route. Same as `appglass learn`.
 - **Adopt hand-made files**: hands the known hand-made glass files to appglass, each one backed up first. Uninstall puts the originals back. Same as `appglass adopt`.
 - **Install build tools**: shown only when a shim cannot be built here (no compiler, no Qt headers). The button names the packages; it runs your package manager (dnf, apt-get or pacman) through pkexec, which asks for your password, then the apps that waited for them are checked. With no known package manager the page lists what to install by hand. Same as `appglass deps --install`.

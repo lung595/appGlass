@@ -14,6 +14,8 @@ class Schema(unittest.TestCase):
         self.assertEqual(s, settings.DEFAULTS)
         self.assertEqual(s["fallback"]["mode"], "opaque")
         self.assertIsNone(s["levels"]["content"])
+        self.assertEqual(s["xray"], "auto")
+        self.assertEqual(settings.validate({"xray": "off"})["xray"], "off")
 
     def test_bad_values_rejected(self):
         bad = [
@@ -34,6 +36,8 @@ class Schema(unittest.TestCase):
             {"apps": {"steam": {"route": "a b"}}},
             {"apps": {"steam": {"color": "red"}}},
             {"apps": []},
+            {"xray": True},
+            {"xray": "on"},
         ]
         for b in bad:
             with self.subTest(b=b):

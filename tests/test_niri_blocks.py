@@ -119,13 +119,35 @@ class Render(unittest.TestCase):
     def test_old_single_block_by_default(self):
         t = niri.render([r"^Alacritty$"])
         self.assertEqual(t.count("window-rule {"), 1)
+        self.assertNotIn("xray", t)
+
+    def test_xray_rules(self):
+        t = niri.render(**dict(FULL, xray=True))
+        x = t[t.index("// xray"):t.index("// fallback")]
+        # every window xray, then floating windows non-xray (the later rule wins)
+        self.assertLess(x.index("        xray true"), x.index("match is-floating=true"))
+        self.assertIn("match is-floating=true\n    background-effect {\n        xray false", x)
+        self.assertIn('layer-rule {\n    match namespace=r#"^dms:(bar|dankisland|dock)$"#\n'
+                      '    background-effect {\n        xray true', x)
+        self.assertEqual(x.count("window-rule {"), 2)
+        # the rest of the file is the file without xray
+        self.assertEqual(t.replace(x, ""), niri.render(**FULL))
+
+    def test_xray_follows_settings(self):
+        st = types.SimpleNamespace(owners={}, families=lambda: [])
+        sb = Sandbox()
+        self.addCleanup(sb.cleanup)
+        for s, want in (({}, True), ({"xray": "auto"}, True), ({"xray": "off"}, False)):
+            app = types.SimpleNamespace(settings=s, state=st, env=core.Env(sb.env))
+            self.assertIs(niri.rule_inputs(app)["xray"], want, s)
 
     @unittest.skipUnless(HAVE_NIRI, "niri not installed")
     def test_niri_validates_rendered(self):
         d = tempfile.mkdtemp(prefix="appglass-kdl-")
         try:
             blend = dict(FULL, app_ids=FULL["app_ids"] + [r"^feishin$"], blend_ids=[r"^feishin$"])
-            for name, kw in (("full", FULL), ("value", VALUE), ("blend", blend)):
+            for name, kw in (("full", FULL), ("value", VALUE), ("blend", blend),
+                             ("xray", dict(FULL, xray=True))):
                 with open(os.path.join(d, "appglass.kdl"), "w") as f:
                     f.write(niri.render(**kw))
                 cfg = os.path.join(d, "config.kdl")
