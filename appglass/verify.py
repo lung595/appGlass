@@ -69,10 +69,11 @@ EX_TEMPFAIL = 75
 BUDGET = 25 * 60       # seconds of checks per run, the rest stays queued
 RPM_LOCK = "/usr/lib/sysimage/rpm/.rpm.lock"
 RPM_WAIT = 10 * 60     # a package transaction: how long a check waits for its end
-APP_MAX = 150          # one app at most: staging, the 50 s session (two when it learns its
+APP_MAX = 210          # one app at most: staging, the 90 s session (two when it learns its
                        # colour keys), the apply
 STALE_RUN = 15 * 60    # an agv.* dir older than this is a killed run's
-WINDOW_WAIT = 10
+WINDOW_WAIT = 45        # wall-clock; under the unit's limits Signal (flatpak Electron) maps in 25-30 s
+SESSION_MAX = 90        # the hidden session: niri up, WINDOW_WAIT, the 12 s settle
 PREPARE_MAX = 360       # a family's verify_prepare (agl-copy unpacks in at most 300 s)
 LAUNCH_WAIT = 20
 OPEN_STEP = 2          # a queue run: how often it looks whether an app open on the desktop closed
@@ -903,7 +904,7 @@ def _harness(app, rec, level, learn):
                              env=clean, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                              stdin=subprocess.DEVNULL, start_new_session=True)
         try:
-            log, _ = p.communicate(timeout=50)
+            log, _ = p.communicate(timeout=SESSION_MAX)
         except subprocess.TimeoutExpired:
             os.killpg(p.pid, signal.SIGKILL)
             p.communicate()
