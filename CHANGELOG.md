@@ -4,6 +4,12 @@ All notable changes to appGlass are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 The project uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+
+- **The dashboard, the launcher and the notification centre blur the windows behind them.** 0.1.15 kept xray on the DMS island, and DMS opens these inside the island's layer surface (`dms:dankisland`), so they still showed the blurred wallpaper. Only the bar keeps xray now.
+
 ## [0.1.15] - 2026-12-21
 
 ### Fixed
