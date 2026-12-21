@@ -4,11 +4,22 @@ All notable changes to appGlass are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 The project uses [Semantic Versioning](https://semver.org/).
 
-## [Unreleased] - Unreleased
+## [0.1.14] - 2026-12-21
+
+### Changed
+
+- **Glass costs far less GPU while things move.** appglass.kdl now turns niri's xray on for every window, off for floating windows, and on for the DMS bar and dock. A tiled window blurs the wallpaper, which niri blurs once and reuses; before, the global DMS window rule (`xray false`) redid the blur of every window each frame something under it moved. Tiled windows look the same (in the scrolling layout only the wallpaper is behind them); floating windows still blur the windows behind them; the launcher, notifications, OSD and pop-outs keep DMS's blur. Measured on an RTX 5080 at 4K (3 tiled and 1 floating glass window, 3 runs of 60 s): scrolling 73.9 W to 49.4 W GPU and niri 25.0 % to 12.9 % CPU; a terminal printing 60 lines a second 41.9 W to 36.5 W. The switch is Settings > Advanced > **Xray auto** (on by default, `"xray": "auto"` in settings.json); off writes none of these rules, and the blur is as DMS sets it.
+- **An update applies its rules at once.** The plugin's start sync already ran at every load; it now also stores the version once that sync worked.
 
 ### Fixed
 
 - **Obsidian PDF exports stay readable.** The export builds a hidden print window and forces its body to `theme-light`, so the glass snippet's light text and accents landed on white paper and the text seemed to vanish. The generated snippet now ends with an `@media print` block that restores a paper palette (white page, near-black text, accents at 4.5:1 or more on white); the on-screen glass is unchanged.
+- **The plugin follows appglass's own runs.** When appglass re-applies on its own (an app installed, a theme change), the pill and the page now refresh from the new state.
+- **Errors keep their reason.** A failed `appglass get` or `appglass status --json` now shows appglass's message, and a sync stopped at its 120 s limit says so instead of showing its last line.
+- **Uninstall leaves no extra sync behind** for a later Set up again.
+- **An app whose check could not run is checked again the next day**, as documented, also on a quiet machine: the no-change cache of the hook runs now keys the day.
+- **Fewer disk writes per run.** state.json is written only when it changed; a full run wrote and flushed it about 115 times.
+- **`appglass remove` keeps a hand edit.** A generated file you edited is saved as `<file>.appglass-changed` before remove deletes it, as apply already did.
 
 ## [0.1.13] - 2026-12-09
 
@@ -305,6 +316,7 @@ The first release.
   (Dux unpacks its QML read-only into the runtime dir).
 
 [Unreleased]: https://github.com/lung595/appGlass/commits/master
+[0.1.14]: https://github.com/lung595/appGlass/releases/tag/v0.1.14
 [0.1.13]: https://github.com/lung595/appGlass/releases/tag/v0.1.13
 [0.1.12]: https://github.com/lung595/appGlass/releases/tag/v0.1.12
 [0.1.11]: https://github.com/lung595/appGlass/releases/tag/v0.1.11
