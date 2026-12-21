@@ -694,6 +694,43 @@ class ExplicitInjected(Stubbed):
         self.assertTrue(os.path.exists(self.marker(LS)))
         self.assertNotIn("localsend_app", self.kdl().split("// games")[0])
 
+    def test_no_window_in_time_is_checked_again_a_day_later(self):
+        """A check at login, under load, found no window in time (Signal, a
+        flatpak Electron app, maps in 25-30 s under the unit's limits): that
+        is no verdict on the app, so a day later it is queued again, not
+        left plain until the app's next update. What an app always does (an
+        X11 app with no X server) is not retried."""
+        self.run_ok("set", "apps.localsend.enabled", "true")
+        self.run_ok("apply")
+        self.result("unverifiable", "no window within 45 s")
+        self.run_ok("verify", "--queue")
+        p = self.sb.cfg("appglass", "settings.json")
+        s = self.sb.json(p)
+        s.get("apps", {}).pop("localsend", None)
+        with open(p, "w") as f:
+            json.dump(s, f)
+        self.run_ok("apply", "--from-hook")
+        self.assertEqual(self.state()["state"], "opaque")
+        self.assertNotIn(LS, self.store()["queue"])
+
+        def yesterday(reason):
+            path = os.path.join(self.sb.state, "appglass", "engine.json")
+            st = self.sb.json(path)
+            st["apps"][LS]["verify"].update(at="2000-01-01 00:00", reason=reason)
+            with open(path, "w") as f:
+                json.dump(st, f)
+
+        yesterday("no window within 45 s: an X11 app (the hidden session has no X server)")
+        self.run_ok("apply", "--from-hook")
+        self.assertNotIn(LS, self.store()["queue"])
+        yesterday("no window within 45 s")
+        self.run_ok("apply", "--from-hook")
+        self.assertIn(LS, self.store()["queue"])
+        self.result("pass", "background 204 (want 204)")
+        self.run_ok("verify", "--queue")
+        self.assertEqual(self.state()["state"], "glass")
+        self.assertFalse(os.path.exists(self.marker(LS)))
+
 
 class LostState(Stubbed):
     """The lost-state guard covers the engine's commands too."""
@@ -886,6 +923,54 @@ class WindowOfTheApp(Stubbed):
         self.assertEqual(verify.parse_window("noise\nwindow=12 app_id=gtkfn\n"),
                          ("12", "gtkfn"))
         self.assertEqual(verify.parse_window("window=none\n"), (None, None))
+
+    def test_the_harness_waits_for_a_painted_window(self):
+        """An injected app keeps its window opaque until its page's first
+        frame (Kiri: 3-8 s in under the unit's limits). Two same opaque shots
+        are a page still loading: the harness keeps shooting until the window
+        has a translucent pixel and is stable, so the judge sees the glass
+        (before: Kiri's check failed "the window is opaque")."""
+        if not shutil.which("ffmpeg"):
+            self.skipTest("ffmpeg missing")
+        d = self.sb.path("hs")
+        run, bin_ = os.path.join(d, "run"), os.path.join(d, "bin")
+        for p in (os.path.join(run, "rt"), bin_):
+            os.makedirs(p, mode=0o700)
+        shots = []
+        for n, colour in (("o", "black"), ("o", "black"), ("o", "black"), ("g", "black@0.75"),
+                          ("g", "black@0.75")):
+            p = os.path.join(d, "%d%s.png" % (len(shots), n))
+            subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i",
+                            "color=c=%s:s=8x8,format=rgba" % colour, "-frames:v", "1", p],
+                           check=True)
+            shots.append(p)
+        with open(os.path.join(bin_, "gamescope"), "w") as f:
+            f.write('#!/bin/sh\nwhile [ "$1" != -- ]; do shift; done; shift; exec "$@"\n')
+        with open(os.path.join(bin_, "niri"), "w") as f:
+            f.write("""#!/bin/sh
+RUN=%(run)s
+if [ "$1" = -c ]; then : > "$XDG_RUNTIME_DIR/niri.wayland-9.$$.sock"; exec sleep 60; fi
+case "$*" in
+*windows*) echo '[{"id": 5, "app_id": "org.example.Web", "pid": 1, "is_floating": false}]' ;;
+*screenshot-window*)
+    for out; do :; done
+    n=$(cat "$RUN/n" 2>/dev/null || echo 0); echo $((n + 1)) > "$RUN/n"
+    set -- %(shots)s; [ $n -ge $# ] && n=$(($# - 1)); shift $n
+    cp "$1" "$out" ;;
+esac
+""" % {"run": run, "shots": " ".join(shots)})
+        for n in ("gamescope", "niri"):
+            os.chmod(os.path.join(bin_, n), 0o755)
+        with open(os.path.join(run, "cmd.sh"), "w") as f:
+            f.write("exec sleep 60\n")
+        shot = os.path.join(run, "window.png")
+        r = subprocess.run([verify.harness_script(), run, r"^org\.example\.Web$", shot, "10"],
+                           env={"PATH": bin_ + ":/usr/bin:/bin", "XDG_RUNTIME_DIR":
+                                os.path.join(run, "rt"), "HOME": d},
+                           capture_output=True, text=True, timeout=60)
+        self.assertIn("window=5 app_id=org.example.Web", r.stdout, r.stdout + r.stderr)
+        with open(shot, "rb") as a, open(shots[-1], "rb") as b:
+            self.assertEqual(a.read(), b.read(), "the opaque loading shot was judged")
 
     def test_the_seen_app_id_gets_the_niri_rule(self):
         g = bin_elf(self.w, "gtkfn", GTK3)
@@ -1127,7 +1212,7 @@ class HiddenScope(unittest.TestCase):
                      "Gtk-WARNING **: cannot open display: \n"):
             self.assertIn("no X server", self.no_window(line)["reason"])
         r = self.no_window("started\n")
-        self.assertEqual(r["reason"], "no window within 10 s")
+        self.assertEqual(r["reason"], "no window within %d s" % verify.WINDOW_WAIT)
 
     def test_an_app_that_needs_the_system_bus_says_so(self):
         """GNOME Software opens no window without the system bus (PackageKit,
@@ -1138,8 +1223,8 @@ class HiddenScope(unittest.TestCase):
                      "Could not connect to system bus\n"):
             r = self.no_window(line)
             self.assertEqual(r["result"], "unverifiable")
-            self.assertEqual(r["reason"], "no window within 10 s: it needs the system bus "
-                                          "(the hidden check hides it)", line)
+            self.assertEqual(r["reason"], "no window within %d s: it needs the system bus "
+                                          "(the hidden check hides it)" % verify.WINDOW_WAIT, line)
 
     def test_the_session_starts_inside_the_mask(self):
         mask = ["/x/bwrap", "--dev-bind", "/", "/", "--tmpfs", "/run/user/1/systemd", "--"]

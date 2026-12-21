@@ -46,6 +46,9 @@ WAITING = "waiting for a check (injected route)"
 # (unverifiable: a check could not run, the user's own on still wins)
 UNJUDGED = ("stale", "waiting", "unverifiable")
 COULD_NOT = "could not be checked"
+# what a check under load can hit once (no window in time, the session timed out), not what
+# the app always does (an X11 app, one that needs the system bus: their reason says why)
+TRANSIENT = re.compile(r"^(no window within \d+ s|the session timed out)$")
 
 
 def unjudged(p):
@@ -610,8 +613,9 @@ def family_gate(app, name):
 def retry(app, v, fp):
     """The check v of this fingerprint is to run again: it could not run
     because a shim could not be built (shims.MissingTools) and the tools are
-    there now, or a day went by (a prebuilt download); or it failed under an
-    older ROUTE_VERSION."""
+    there now, or a day went by (a prebuilt download); it found no window in
+    time (TRANSIENT) and a day went by; or it failed under an older
+    ROUTE_VERSION."""
     if not isinstance(v, dict) or v.get("fp") != fp:
         return False
     if v.get("result") == "fail":
@@ -620,6 +624,10 @@ def retry(app, v, fp):
         from . import shims
         return not shims.missing(app.env, v["needs"]) or \
             (v.get("at") or "")[:10] != time.strftime("%Y-%m-%d")
+    if v.get("result") == "unverifiable" and TRANSIENT.match(v.get("reason") or ""):
+        # a check run at login, under load, can miss a slow window: kept for this
+        # version it left the app plain until its next update (Signal)
+        return (v.get("at") or "")[:10] != time.strftime("%Y-%m-%d")
     return False
 
 

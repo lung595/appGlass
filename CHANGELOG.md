@@ -4,6 +4,12 @@ All notable changes to appGlass are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 The project uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+
+- **Signal, Kiri and other injected apps no longer stay opaque after one bad check.** The hidden check runs under the unit's limits (half a CPU, nice 19, idle IO), often at login. There the Signal flatpak maps its window 25 to 30 s in, past the window wait, and Kiri keeps its window opaque until its page's first frame, which came after the shot. The first gave "could not be checked", the second "the window is opaque", and either was kept until the app's next update. The window wait is now 45 s of wall-clock time (it counted polls, each slower than its sleep under the limits), the shot waits for a window with a translucent pixel (up to 12 s), and a check that found no window in time runs again once a day.
+
 ## [0.1.16] - 2026-12-21
 
 ### Fixed
