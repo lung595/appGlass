@@ -18,7 +18,7 @@ $XDG_CONFIG_HOME/niri/appglass.kdl holds up to five window-rules, in order:
 Before them, with settings xray "auto" (the default), the xray rules: every
 window blurs the wallpaper niri blurred once per output (xray, cheap), a
 floating window what is behind it (non-xray: it can sit over other
-windows), and the DMS bar and dock the wallpaper too. They win over DMS's
+windows), and the DMS bar and island the wallpaper too. They win over DMS's
 ``xray false`` (the Glass blur rule and its layer-rule), which redoes the
 blur of every window each frame something under it moves. xray "off"
 writes none of them.
@@ -117,10 +117,15 @@ def _num(v):
     return "1.0" if float(v) >= 1 else "%.2f" % float(v)
 
 
-# the DMS layer surfaces that stay on screen at the edges (nothing but the
-# wallpaper behind them): xray. Pop-outs, the launcher, notifications and
-# OSDs keep DMS's choice (they open over windows)
-XRAY_LAYERS = "^dms:(bar|dankisland|dock)$"
+# the DMS layer surfaces that stay on screen at the edges and reserve their
+# space (nothing but the wallpaper behind them): xray. Not the dock: its
+# surface spans the whole bottom edge, tall enough for magnification, on the
+# Top layer over tiled windows without reserving that height, so xray paints
+# the wallpaper over the bottom of every window. Every other layer surface
+# (pop-outs, the launcher, notifications, OSDs, the dock) is non-xray, whatever
+# DMS's Xray blur switch says: they open over windows, and xray would show
+# the wallpaper instead of them
+XRAY_LAYERS = "^dms:(bar|dankisland)$"
 
 
 def render(app_ids, fallback="off", value=0.70, fallback_ids=(), games=None, blend_ids=(),
@@ -140,7 +145,8 @@ def render(app_ids, fallback="off", value=0.70, fallback_ids=(), games=None, ble
         lines += [
             "",
             "// xray: windows blur the wallpaper niri blurred once (cheap); floating",
-            "// windows blur what is behind them; the DMS bar and dock the wallpaper",
+            "// windows and every layer surface (launcher, pop-outs, notifications,",
+            "// OSD, dock) blur what is behind them; the DMS bar and island the wallpaper",
             "window-rule {",
             "    background-effect {",
             "        xray true",
@@ -148,6 +154,11 @@ def render(app_ids, fallback="off", value=0.70, fallback_ids=(), games=None, ble
             "}",
             "window-rule {",
             "    match is-floating=true",
+            "    background-effect {",
+            "        xray false",
+            "    }",
+            "}",
+            "layer-rule {",
             "    background-effect {",
             "        xray false",
             "    }",
