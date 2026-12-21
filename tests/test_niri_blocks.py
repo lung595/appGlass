@@ -127,10 +127,10 @@ class Render(unittest.TestCase):
         # every window xray, then floating windows non-xray (the later rule wins)
         self.assertLess(x.index("        xray true"), x.index("match is-floating=true"))
         self.assertIn("match is-floating=true\n    background-effect {\n        xray false", x)
-        # every layer surface non-xray, then the bar and the island xray
+        # every layer surface non-xray, then the bar xray
         self.assertLess(x.index("layer-rule {\n    background-effect {\n        xray false"),
-                        x.index('match namespace=r#"^dms:(bar|dankisland)$"#'))
-        self.assertIn('layer-rule {\n    match namespace=r#"^dms:(bar|dankisland)$"#\n'
+                        x.index('match namespace=r#"^dms:bar$"#'))
+        self.assertIn('layer-rule {\n    match namespace=r#"^dms:bar$"#\n'
                       '    background-effect {\n        xray true', x)
         self.assertEqual(x.count("window-rule {"), 2)
         # the rest of the file is the file without xray

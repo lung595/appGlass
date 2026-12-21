@@ -19,7 +19,7 @@ fallback.mode   how niri treats windows appglass cannot glass:
                 "off": no rule, the DMS opacity applies to them
 xray            "auto" (default): appglass.kdl gives windows xray blur (the
                 wallpaper, blurred once), floating windows and layer surfaces
-                non-xray, the DMS bar and island xray; "off": no xray rule, DMS's choice applies
+                non-xray, the DMS bar xray; "off": no xray rule, DMS's choice applies
 apps.<key>      {"enabled": bool, "route": str}: per app or family switch
                 (key = a family/adapter name or a detected app key).
                 Forced and Mod families are on by default and go live once
