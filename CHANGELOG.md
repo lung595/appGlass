@@ -4,7 +4,7 @@ All notable changes to appGlass are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 The project uses [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.1.16] - 2026-12-21
 
 ### Fixed
 
@@ -329,6 +329,7 @@ The first release.
   (Dux unpacks its QML read-only into the runtime dir).
 
 [Unreleased]: https://github.com/lung595/appGlass/commits/master
+[0.1.16]: https://github.com/lung595/appGlass/releases/tag/v0.1.16
 [0.1.15]: https://github.com/lung595/appGlass/releases/tag/v0.1.15
 [0.1.14]: https://github.com/lung595/appGlass/releases/tag/v0.1.14
 [0.1.13]: https://github.com/lung595/appGlass/releases/tag/v0.1.13
